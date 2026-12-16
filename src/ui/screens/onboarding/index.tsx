@@ -1,32 +1,22 @@
 // Primer uso: bienvenida con apodo y dos pantallazos de lo que te espera. Se completa en tres toques.
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import { Button } from "../../components";
-import { audio, haptic, store } from "../../services";
-import {
-  NAME_MAX_LENGTH,
-  randomDefaultName,
-  sanitizeName,
-} from "../../../meta";
-import {
-  BoltIcon,
-  BookIcon,
-  CrownMark,
-  DiceIcon,
-  LinkIcon,
-} from "../home/icons";
-import { Portrait } from "../home/portrait";
-import "./onboarding.css";
+import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { Button } from '../../components';
+import { audio, haptic, store } from '../../services';
+import { NAME_MAX_LENGTH, randomDefaultName, sanitizeName } from '../../../meta';
+import { BoltIcon, BookIcon, CrownMark, DiceIcon, LinkIcon } from '../home/icons';
+import { Portrait } from '../home/portrait';
+import './onboarding.css';
 
 const STEPS = 3;
 
 /** Escala de los dibujos según el alto de la pantalla (móviles pequeños). */
 function artScale(): number {
-  return typeof window !== "undefined" && window.innerHeight < 700 ? 0.72 : 1;
+  return typeof window !== 'undefined' && window.innerHeight < 700 ? 0.72 : 1;
 }
 
 function Card(props: {
-  tone: "cyan" | "magenta" | "gold" | "lime";
+  tone: 'cyan' | 'magenta' | 'gold' | 'lime';
   icon: ComponentChildren;
   title: string;
   text: string;
@@ -48,13 +38,11 @@ function Card(props: {
 
 export function OnboardingScreen(props: { onDone: () => void }) {
   const [step, setStep] = useState(0);
-  const [suggestion, setSuggestion] = useState(
-    () => store.get().name || randomDefaultName(),
-  );
-  const [name, setName] = useState("");
+  const [suggestion, setSuggestion] = useState(() => store.get().name || randomDefaultName());
+  const [name, setName] = useState('');
 
   useEffect(() => {
-    audio.setMood("menu");
+    audio.setMood('menu');
   }, []);
 
   const finalName = sanitizeName(name) || suggestion;
@@ -62,13 +50,12 @@ export function OnboardingScreen(props: { onDone: () => void }) {
   const px = (n: number): number => Math.round(n * k);
 
   const reroll = (): void => {
-    audio.play("ui-toggle");
-    haptic("select");
+    audio.play('ui-toggle');
+    haptic('select');
     let next = randomDefaultName();
-    for (let i = 0; i < 4 && next === suggestion; i++)
-      next = randomDefaultName();
+    for (let i = 0; i < 4 && next === suggestion; i++) next = randomDefaultName();
     setSuggestion(next);
-    setName("");
+    setName('');
   };
 
   const next = (): void => {
@@ -76,7 +63,7 @@ export function OnboardingScreen(props: { onDone: () => void }) {
   };
 
   const finish = (): void => {
-    audio.play("ui-confirm");
+    audio.play('ui-confirm');
     store.setName(finalName);
     store.markTutorialSeen();
     props.onDone();
@@ -86,10 +73,7 @@ export function OnboardingScreen(props: { onDone: () => void }) {
     <div class="app-shell onb" data-testid="onb-root">
       <div class="onb__dots" aria-label={`Paso ${step + 1} de ${STEPS}`}>
         {Array.from({ length: STEPS }, (_, i) => (
-          <span
-            key={i}
-            class={`onb__dot${i === step ? " is-on" : ""}${i < step ? " is-done" : ""}`}
-          />
+          <span key={i} class={`onb__dot${i === step ? ' is-on' : ''}${i < step ? ' is-done' : ''}`} />
         ))}
       </div>
 
@@ -99,8 +83,7 @@ export function OnboardingScreen(props: { onDone: () => void }) {
             <div class="onb-logo">
               <CrownMark size={64} />
               <h1 class="onb-logo__title display">
-                <span class="neon-text-cyan">Reyes</span>{" "}
-                <span class="onb-logo__de">de</span>{" "}
+                <span class="neon-text-cyan">Reyes</span> <span class="onb-logo__de">de</span>{' '}
                 <span class="neon-text-magenta">Neón</span>
               </h1>
               <p class="onb-logo__tag">Ajedrez relámpago en la arena</p>
@@ -150,9 +133,7 @@ export function OnboardingScreen(props: { onDone: () => void }) {
                 </button>
               </div>
               <p class="onb-name__hint">
-                {name.trim()
-                  ? `Te verán como «${finalName}»`
-                  : `Si no escribes nada, serás «${suggestion}»`}
+                {name.trim() ? `Te verán como «${finalName}»` : `Si no escribes nada, serás «${suggestion}»`}
               </p>
             </form>
           </div>
@@ -210,13 +191,7 @@ export function OnboardingScreen(props: { onDone: () => void }) {
             Siguiente
           </Button>
         ) : (
-          <Button
-            size="big"
-            variant="lime"
-            block
-            testId="onb-start"
-            onClick={finish}
-          >
+          <Button size="big" variant="lime" block testId="onb-start" onClick={finish}>
             ¡Empezar!
           </Button>
         )}

@@ -25,6 +25,8 @@ import { drawEffects, drawParticles } from './fx/draw';
 import { glowAtlas } from './fx/glow';
 import { FxLayer } from './fx/layer';
 import { InteractionController, type InteractionConfig } from './input/interaction';
+import { installChoreographies } from './choreo';
+import { buildResult, type ResultKind, type ResultOptions } from './choreo/result';
 import { MoveDirector } from './play/director';
 import { defaultFacing, World, type Entity } from './play/world';
 import { resolvePalette } from './rig/palette';
@@ -142,8 +144,12 @@ export class Stage {
   private readonly tmpB = { bx: 0, by: 0 };
   /** Instantes congelados (solo para capturas y la página de pruebas). */
   private frozen: { clip: ClipName; t: number } | null = null;
+  /** Escena de fin de partida en curso (playResult). */
+  private result: TimelineHandle | null = null;
 
   constructor(opts: StageOptions) {
+    // Coreografías de las 50 tácticas (una sola vez por página).
+    installChoreographies();
     this.container = opts.container;
     this.theme = opts.theme ?? BOARD_THEMES.neon;
     this.quality = opts.quality ?? 'high';
@@ -234,6 +240,7 @@ export class Stage {
 
   /** Sincronización dura, sin animación. */
   setPosition(position: Position): void {
+    this.finishResult();
     this.director.finishCurrent();
     this.cancelUiTweens();
     if (this.drag) this.input.cancelDrag();
@@ -308,6 +315,7 @@ export class Stage {
    */
   playMove(record: MoveRecord, tactics?: TacticEvent[], opts?: { instant?: boolean }): Promise<void> {
     if (this.frozen) this.freezeClip(null);
+    this.finishResult();
     this.cancelUiTweens();
     if (this.drag) {
       const sq = this.drag.entity.square;
@@ -318,6 +326,41 @@ export class Stage {
     this.refreshSelectedPose();
     this.wake();
     return p;
+  }
+
+  /**
+   * Fin de partida SIN jugada (tiempo, rendición, abandono, tablas): celebra el bando ganador, se
+   * hunde el perdedor; en tablas, gesto neutro de los reyes. `kind` es desde el punto de vista del
+   * jugador de abajo (orientación); `winner` lo concreta si hace falta. Cartel breve opcional
+   * (`banner: true` o un texto); por defecto no hay, porque la interfaz muestra su propia pantalla.
+   * Es solo visual: dura ~2,6 s y vuelve todo al reposo; cualquier jugada o posición nueva la salta.
+   * (Tras un jaque mate no hace falta: la coreografía del mate ya lo celebra.)
+   */
+  playResult(kind: ResultKind, winner?: Color, opts: ResultOptions = {}): void {
+    if (this.frozen) this.freezeClip(null);
+    this.finishResult();
+    this.director.finishCurrent();
+    const tl = buildResult(
+      { world: this.world, fx: this.fxLayer, camera: this.camera, theme: this.theme, reducedMotion: this.reducedMotion },
+      kind,
+      this.view.orientation,
+      winner,
+      opts,
+    );
+    this.result = this.scheduler.play(tl);
+    this.wake();
+  }
+
+  private finishResult(): void {
+    if (this.result?.running) {
+      this.fxLayer.muted = true;
+      try {
+        this.result.finish();
+      } finally {
+        this.fxLayer.muted = false;
+      }
+    }
+    this.result = null;
   }
 
   /** Rectángulo de una casilla en px CSS relativos al contenedor (para colocar UI encima). */
@@ -394,6 +437,7 @@ export class Stage {
     this.destroyed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
+    this.finishResult();
     this.director.finishCurrent();
     this.scheduler.cancelAll();
     this.ro?.disconnect();

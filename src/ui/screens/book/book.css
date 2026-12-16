@@ -1,0 +1,295 @@
+/* Libro de tácticas. Prefijo .book- */
+.book__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4) calc(var(--sp-5) + var(--safe-bottom));
+}
+
+.book-sum {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-color: var(--gold);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(var(--gold-rgb), 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.book-sum__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.book-sum__label {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.book-sum__num {
+  font-size: var(--fs-2xl);
+  color: var(--gold);
+  text-shadow: var(--glow-gold);
+}
+.book-sum__medals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
+.book-sum__medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.book-sum__medal b {
+  color: var(--text);
+}
+.book-sum__tip {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* Barra de progreso: se anima con transform (scaleX). */
+.book-bar {
+  height: 14px;
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+}
+.book-bar--thin {
+  height: 8px;
+  border-width: 0;
+  background: var(--bg-void);
+}
+.book-bar__fill {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-pill);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold));
+  transition: transform var(--t-slow) var(--ease-out);
+}
+.book-card .book-bar__fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cat) 60%, var(--bg-3)), var(--cat));
+}
+
+.book__filters {
+  position: sticky;
+  top: calc(-1 * var(--sp-2));
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  margin: 0 calc(-1 * var(--sp-4));
+  padding-left: var(--sp-4);
+  padding-right: var(--sp-4);
+  background: linear-gradient(180deg, var(--bg-0) 70%, transparent);
+}
+.book-filter {
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--line-strong);
+  background: var(--bg-2);
+  font-weight: 800;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.book-filter.is-on {
+  border-color: var(--gold);
+  background: var(--bg-3);
+  color: var(--gold);
+  box-shadow: 0 0 12px rgba(var(--gold-rgb), 0.35);
+}
+
+.book__empty {
+  text-align: center;
+  color: var(--text-dim);
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.book-group {
+  --cat: var(--cyan);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.book-group__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--cat);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--cat) 60%, transparent);
+  padding-left: var(--sp-3);
+  border-left: 4px solid var(--cat);
+}
+.book-group__count {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  text-shadow: none;
+}
+.book-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.book-card {
+  --cat: var(--cyan);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  border: 1.5px solid var(--line);
+}
+.book-card.is-found {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 14%, var(--bg-2)), var(--bg-1));
+  border-color: var(--cat);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cat) 30%, transparent);
+}
+.book-card.is-missing {
+  border-style: dashed;
+}
+.book-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.book-card__name {
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  letter-spacing: 0.02em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.is-found .book-card__name {
+  color: var(--cat);
+}
+.is-missing .book-card__name {
+  color: var(--text-dim);
+}
+.book-card__count {
+  flex: 0 0 auto;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--bg-void);
+  color: var(--cat);
+  border: 1px solid var(--cat);
+}
+.book-card__lock {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--bg-2);
+  color: var(--text-mute);
+}
+.book-card__desc {
+  font-size: var(--fs-sm);
+  line-height: 1.42;
+  color: var(--text-dim);
+}
+.is-found .book-card__desc {
+  color: var(--text);
+}
+.book-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.book-card__mastery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+.book-card__mastery--off {
+  color: var(--text-mute);
+}
+.book-card__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.book-card__progress .book-bar {
+  flex: 1 1 auto;
+}
+.book-card__next {
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.book-bolts {
+  display: inline-flex;
+  gap: 2px;
+}
+.book-bolt {
+  color: var(--bg-4);
+}
+.book-bolt.is-on {
+  color: var(--cat);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cat) 80%, transparent));
+}
+.is-missing .book-bolt.is-on {
+  color: var(--text-mute);
+  filter: none;
+}
+
+/* Medallas */
+.book-medal {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  flex: 0 0 auto;
+}
+.book-medal--0 {
+  border: 2px solid var(--text-mute);
+}
+.book-medal--1 {
+  background: var(--orange);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--orange) 60%, transparent);
+}
+.book-medal--2 {
+  background: var(--text-dim);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--text-dim) 60%, transparent);
+}
+.book-medal--3 {
+  background: var(--gold);
+  box-shadow: var(--glow-gold);
+}

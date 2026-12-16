@@ -9,7 +9,7 @@
  * Ciclo de una partida: 'intro' (tarjeta VS y cuenta atrás) → 'playing' → 'over'. En online, una
  * revancha vuelve a 'intro' con otro `Match` dentro del mismo controlador; contra el bot, también.
  */
-import { batch, signal } from '@preact/signals';
+import { batch, signal, type Signal } from '@preact/signals';
 import { Match, Rules, type MatchSnapshot } from '../../core';
 import type { MatchRewards, ProfileStore } from '../../meta';
 import { NET_TIMING, type NetSession, type NetStatus, type StartInfo } from '../../net';
@@ -164,7 +164,7 @@ export class GameController {
   readonly myColor = signal<Color>('w');
   readonly me = signal<PlayerInfo>({ name: '', trophies: 0 });
   readonly opponent = signal<PlayerInfo>({ name: '', trophies: 0 });
-  readonly snapshot: ReturnType<typeof signal<MatchSnapshot>>;
+  readonly snapshot: Signal<MatchSnapshot>;
   /** Relojes al momento (se actualiza en cada vuelta del bucle). */
   readonly clocks = signal<Record<Color, number>>({ w: 0, b: 0 });
   readonly frenzy = signal<Record<Color, boolean>>({ w: false, b: false });

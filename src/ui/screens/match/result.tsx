@@ -39,17 +39,24 @@ function rematchLabel(state: RematchState, bot: boolean): string {
   if (bot) return 'Revancha';
   switch (state) {
     case 'sent':
-      return 'Esperando a tu rival…';
+      return 'Esperando…';
     case 'received':
-      return '¡Acepta la revancha!';
+      return '¡Revancha!';
     case 'declined':
-      return 'No quiso revancha';
+      return 'Sin revancha';
     case 'gone':
-      return 'Tu rival se fue';
+      return 'Rival fuera';
     default:
       return 'Revancha';
   }
 }
+
+const REMATCH_STATUS: Partial<Record<RematchState, string>> = {
+  sent: 'Le pediste la revancha. Esperando a tu rival…',
+  received: '¡Tu rival quiere la revancha!',
+  declined: 'Tu rival no quiso revancha.',
+  gone: 'Tu rival salió de la sala.',
+};
 
 export function ResultPanel(props: {
   result: GameResult;
@@ -168,6 +175,11 @@ export function ResultPanel(props: {
           </section>
         </div>
 
+        {!props.bot && REMATCH_STATUS[props.rematch] ? (
+          <p class={`match-result__rematch match-result__rematch--${props.rematch}`} data-testid="result-rematch-status" aria-live="polite">
+            {REMATCH_STATUS[props.rematch]}
+          </p>
+        ) : null}
         <div class="match-result__actions">
           <Button
             variant={props.rematch === 'received' ? 'gold' : 'magenta'}

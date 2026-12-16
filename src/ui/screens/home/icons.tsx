@@ -1,5 +1,5 @@
 // Iconos propios del inicio (trazo de neón, heredan `currentColor`).
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren } from 'preact';
 
 function Icon(props: { size?: number; children: ComponentChildren }) {
   const s = props.size ?? 26;
@@ -37,11 +37,7 @@ export function BookIcon(props: { size?: number }) {
     <Icon size={props.size}>
       <path d="M3 5.5C6 4.5 9 4.8 12 6.5c3-1.7 6-2 9-1V19c-3-1-6-.7-9 1-3-1.7-6-2-9-1Z" />
       <path d="M12 6.5V20" />
-      <path
-        d="m16.5 9.2.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"
-        fill="currentColor"
-        stroke-width="1"
-      />
+      <path d="m16.5 9.2.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z" fill="currentColor" stroke-width="1" />
     </Icon>
   );
 }
@@ -69,11 +65,7 @@ export function SettingsIcon(props: { size?: number }) {
 export function BoltIcon(props: { size?: number }) {
   return (
     <Icon size={props.size}>
-      <path
-        d="M13 2 5 13.5h6L10 22l9-12h-6Z"
-        fill="currentColor"
-        stroke-width="1.4"
-      />
+      <path d="M13 2 5 13.5h6L10 22l9-12h-6Z" fill="currentColor" stroke-width="1.4" />
     </Icon>
   );
 }
@@ -120,10 +112,7 @@ export function DiceIcon(props: { size?: number }) {
   return (
     <Icon size={props.size}>
       <rect x="4" y="4" width="16" height="16" rx="3.5" />
-      <path
-        d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"
-        stroke-width="3"
-      />
+      <path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="3" />
     </Icon>
   );
 }
@@ -160,22 +149,9 @@ export function ShareIcon(props: { size?: number }) {
 export function CrownMark(props: { size?: number }) {
   const s = props.size ?? 40;
   return (
-    <svg
-      viewBox="100 120 312 262"
-      width={s}
-      height={(s * 262) / 312}
-      aria-hidden="true"
-      class="crown-mark"
-    >
+    <svg viewBox="100 120 312 262" width={s} height={(s * 262) / 312} aria-hidden="true" class="crown-mark">
       <defs>
-        <linearGradient
-          id="rdn-crown-neon"
-          gradientUnits="userSpaceOnUse"
-          x1="118"
-          y1="0"
-          x2="394"
-          y2="0"
-        >
+        <linearGradient id="rdn-crown-neon" gradientUnits="userSpaceOnUse" x1="118" y1="0" x2="394" y2="0">
           <stop offset="0" stop-color="var(--cyan)" />
           <stop offset="0.5" stop-color="var(--violet)" />
           <stop offset="1" stop-color="var(--magenta)" />
@@ -189,11 +165,7 @@ export function CrownMark(props: { size?: number }) {
           stroke="url(#rdn-crown-neon)"
           stroke-width="18"
         />
-        <path
-          d="M140 362 H372"
-          stroke="url(#rdn-crown-neon)"
-          stroke-width="22"
-        />
+        <path d="M140 362 H372" stroke="url(#rdn-crown-neon)" stroke-width="22" />
         <path
           d="M140 322 L118 196 L198 256 L256 152 L314 256 L394 196 L372 322 Z"
           stroke="var(--text)"

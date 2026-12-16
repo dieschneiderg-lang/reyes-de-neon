@@ -25,7 +25,7 @@ import { eventTime } from '../rig/clip';
 import { inOutCubic, inOutQuad, inOutSine, linear, outQuart, type Easing } from '../time/easing';
 import { Timeline, type Scheduler, type TimelineHandle } from '../time/timeline';
 import { clamp, lerp } from '../util/math';
-import { choreographyFor, type ChoreoContext, type MoveTimes } from './choreography';
+import { budgetFor, choreographyFor, reportChoreoError, type ChoreoContext, type Choreography, type MoveTimes } from './choreography';
 import { defaultFacing, type Entity, type World } from './world';
 import type { TravelStyle } from '../../shared/characters';
 
@@ -116,16 +116,31 @@ export class MoveDirector {
     if (rook && record.rookMove) world.place(rook, record.rookMove.to);
 
     const tl = new Timeline();
+    // Cortafuegos: lo que programe una coreografía va etiquetado con su táctica; si falla, se avisa y sigue.
+    tl.onError = (err, tag) => reportChoreoError(tag, 'la línea de tiempo', err);
     const sorted = sortByIntensity(tactics);
     const times: MoveTimes = { start: 0, impact: 0, arrive: 0, end: 0 };
     const ctxFor = (tactic: TacticEvent): ChoreoContext => this.context(record, tactic, sorted, tl, times, mover, victim);
-
-    // Preámbulo de las coreografías.
-    let lead = 0;
-    for (const t of sorted) {
+    /** Ejecuta un gancho de coreografía sin dejar que un fallo rompa la jugada. */
+    const hook = <K extends keyof Choreography>(t: TacticEvent, phase: K): number => {
       const c = choreographyFor(t.id);
-      if (c?.before) lead = Math.max(lead, c.before(ctxFor(t)) ?? 0);
-    }
+      const fn = c?.[phase];
+      if (!c || !fn) return 0;
+      tl.tag = t.id;
+      try {
+        const r = (fn as (ctx: ChoreoContext) => number | void).call(c, ctxFor(t));
+        return typeof r === 'number' && Number.isFinite(r) ? r : 0;
+      } catch (err) {
+        reportChoreoError(t.id, phase, err);
+        return 0;
+      } finally {
+        tl.tag = null;
+      }
+    };
+
+    // Preámbulo de las coreografías (recortado al presupuesto de cada táctica).
+    let lead = 0;
+    for (const t of sorted) lead = Math.max(lead, clamp(hook(t, 'before'), 0, budgetFor(t).lead));
 
     const base = new Timeline();
     const local = this.buildBase(base, record, mover, victim, rook);
@@ -137,8 +152,8 @@ export class MoveDirector {
     times.arrive = lead + local.arrive;
     times.end = lead + base.duration;
 
-    for (const t of sorted) choreographyFor(t.id)?.during?.(ctxFor(t));
-    for (const t of sorted) choreographyFor(t.id)?.after?.(ctxFor(t));
+    for (const t of sorted) hook(t, 'during');
+    for (const t of sorted) hook(t, 'after');
 
     // Cierre: siempre lo último (mismo instante final que todo lo demás → va detrás por orden de inserción).
     tl.at(tl.duration, (skipped) => this.finalize(record, target, mover, rook, skipped));
@@ -428,6 +443,7 @@ export class MoveDirector {
       mover,
       victim,
       reducedMotion: this.reducedMotion,
+      theme: this.theme,
       entityAt: (sq) => world.at(sq),
       pointOf: (e, anchor) => this.pointOf(e, anchor),
       sideColor: (c) => this.side(c),

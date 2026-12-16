@@ -1,0 +1,141 @@
+/* Escuadrón. Prefijo .squad- */
+.squad__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4) calc(var(--sp-5) + var(--safe-bottom));
+}
+.squad__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.squad__side {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+}
+.squad__side-btn {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.squad__side-btn.is-on {
+  background: linear-gradient(180deg, var(--cyan), var(--cyan-deep));
+  color: var(--bg-void);
+  box-shadow: var(--glow-cyan);
+}
+.squad__theme {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  text-align: right;
+}
+.squad__theme b {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.squad__hint {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.squad-card {
+  --squad-accent: var(--cyan);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  text-align: left;
+  color: var(--text);
+  border-color: var(--squad-accent);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 18px color-mix(in srgb, var(--squad-accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  flex: 0 0 auto;
+  transition: transform var(--t-fast) var(--ease-out);
+}
+.squad-card:active {
+  transform: scale(0.985);
+}
+.squad-card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.squad-card__portrait {
+  flex: 0 0 auto;
+  border-radius: var(--r-md);
+  background: radial-gradient(70% 60% at 50% 85%, color-mix(in srgb, var(--squad-accent) 22%, transparent), transparent 75%), var(--bg-1);
+  overflow: hidden;
+}
+.squad-card__id {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.squad-card__piece {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--squad-accent);
+}
+.squad-card__name {
+  font-size: var(--fs-2xl);
+  color: var(--text);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--squad-accent) 70%, transparent);
+  overflow-wrap: anywhere;
+}
+.squad-card__role {
+  font-weight: 800;
+  font-size: var(--fs-md);
+}
+.squad-card__weapon {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.squad-card__moves,
+.squad-card__blurb {
+  display: block;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.squad-card__moves b {
+  color: var(--text);
+}
+.squad-card__pose {
+  align-self: flex-start;
+  padding: 6px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--squad-accent);
+}

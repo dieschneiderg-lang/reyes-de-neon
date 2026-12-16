@@ -113,7 +113,7 @@
 .lobby-join__input:focus {
   box-shadow: var(--glow-magenta);
 }
-.lobby-join__input[aria-invalid="true"] {
+.lobby-join__input[aria-invalid='true'] {
   border-color: var(--red);
   box-shadow: var(--glow-red);
 }

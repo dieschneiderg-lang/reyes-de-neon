@@ -1,22 +1,13 @@
 // Inicio: logotipo con el escuadrón vivo, tarjeta del jugador, ritmo y los botones de juego.
-import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { Button, TrophyIcon } from "../../components";
-import { LeagueBadge } from "../../components/league";
-import { go, type Route } from "../../nav";
-import {
-  audio,
-  canInstall,
-  haptic,
-  needsIosInstallHint,
-  profile,
-  promptInstall,
-  store,
-  toast,
-} from "../../services";
-import { leagueFor, nextLeague } from "../../../meta";
-import { TIME_CONTROLS, type TimeControlId } from "../../../shared/types";
-import { BotSheet } from "./bot-sheet";
+import type { JSX } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Button, TrophyIcon } from '../../components';
+import { LeagueBadge } from '../../components/league';
+import { go, type Route } from '../../nav';
+import { audio, canInstall, haptic, needsIosInstallHint, profile, promptInstall, store, toast } from '../../services';
+import { leagueFor, nextLeague } from '../../../meta';
+import { TIME_CONTROLS, type TimeControlId } from '../../../shared/types';
+import { BotSheet } from './bot-sheet';
 import {
   BookIcon,
   BotIcon,
@@ -28,15 +19,15 @@ import {
   ProfileIcon,
   SettingsIcon,
   SquadIcon,
-} from "./icons";
-import { Portrait, type PortraitRef } from "./portrait";
-import "./home.css";
+} from './icons';
+import { Portrait, type PortraitRef } from './portrait';
+import './home.css';
 
-const IOS_HINT_KEY = "rdn.home.iosHintDismissed";
+const IOS_HINT_KEY = 'rdn.home.iosHintDismissed';
 
 function readIosHintDismissed(): boolean {
   try {
-    return window.localStorage.getItem(IOS_HINT_KEY) === "1";
+    return window.localStorage.getItem(IOS_HINT_KEY) === '1';
   } catch {
     return false;
   }
@@ -44,20 +35,18 @@ function readIosHintDismissed(): boolean {
 
 /** Tamaño de los retratos del héroe según el alto disponible (que no se coma la pantalla). */
 function heroSize(): number {
-  if (typeof window === "undefined") return 96;
+  if (typeof window === 'undefined') return 96;
   // Lo que sobra tras logotipo, tarjeta, ritmo, botones y menú (~500 px) se lo lleva el héroe, con tope.
-  return Math.round(
-    Math.min(140, Math.max(72, (window.innerHeight - 500) * 0.75)),
-  );
+  return Math.round(Math.min(140, Math.max(72, (window.innerHeight - 500) * 0.75)));
 }
 
 function Hero() {
   const size = heroSize();
-  const refs = useRef<Partial<Record<"n" | "k" | "q", PortraitRef>>>({});
-  const cheer = (piece: "n" | "k" | "q"): void => {
-    audio.play(piece === "k" ? "emote-corona" : "sparkle");
-    haptic("tap");
-    refs.current[piece]?.burst("cheer");
+  const refs = useRef<Partial<Record<'n' | 'k' | 'q', PortraitRef>>>({});
+  const cheer = (piece: 'n' | 'k' | 'q'): void => {
+    audio.play(piece === 'k' ? 'emote-corona' : 'sparkle');
+    haptic('tap');
+    refs.current[piece]?.burst('cheer');
   };
   return (
     <div class="home-hero">
@@ -65,7 +54,7 @@ function Hero() {
         type="button"
         class="home-hero__slot home-hero__slot--side"
         aria-label="Saluda a Galope"
-        onClick={() => cheer("n")}
+        onClick={() => cheer('n')}
       >
         <Portrait
           piece="n"
@@ -75,25 +64,14 @@ function Hero() {
           onReady={(r) => (refs.current.n = r)}
         />
       </button>
-      <button
-        type="button"
-        class="home-hero__slot"
-        aria-label="Saluda al rey"
-        onClick={() => cheer("k")}
-      >
-        <Portrait
-          piece="k"
-          color="w"
-          clip="idle"
-          size={size}
-          onReady={(r) => (refs.current.k = r)}
-        />
+      <button type="button" class="home-hero__slot" aria-label="Saluda al rey" onClick={() => cheer('k')}>
+        <Portrait piece="k" color="w" clip="idle" size={size} onReady={(r) => (refs.current.k = r)} />
       </button>
       <button
         type="button"
         class="home-hero__slot home-hero__slot--side"
         aria-label="Saluda a la dama"
-        onClick={() => cheer("q")}
+        onClick={() => cheer('q')}
       >
         <Portrait
           piece="q"
@@ -112,18 +90,16 @@ function PlayerCard() {
   const league = leagueFor(p.trophies);
   const next = nextLeague(p.trophies);
   const span = next ? next.minTrophies - league.minTrophies : 1;
-  const progress = next
-    ? Math.min(1, Math.max(0, (p.trophies - league.minTrophies) / span))
-    : 1;
+  const progress = next ? Math.min(1, Math.max(0, (p.trophies - league.minTrophies) / span)) : 1;
   return (
     <button
       type="button"
       class="home-player panel"
       data-testid="home-player"
       onClick={() => {
-        audio.play("ui-open");
-        haptic("tap");
-        go({ name: "profile" });
+        audio.play('ui-open');
+        haptic('tap');
+        go({ name: 'profile' });
       }}
     >
       <LeagueBadge league={league} size={52} />
@@ -135,10 +111,7 @@ function PlayerCard() {
             {p.trophies}
           </span>
         </span>
-        <span
-          class="home-player__league"
-          style={{ color: `var(--${league.accent})` }}
-        >
+        <span class="home-player__league" style={{ color: `var(--${league.accent})` }}>
           {league.name}
         </span>
         <span class="home-player__bar" aria-hidden="true">
@@ -151,19 +124,14 @@ function PlayerCard() {
           />
         </span>
         <span class="home-player__next">
-          {next
-            ? `${next.minTrophies - p.trophies} para ${next.name}`
-            : "¡Estás en lo más alto!"}
+          {next ? `${next.minTrophies - p.trophies} para ${next.name}` : '¡Estás en lo más alto!'}
         </span>
       </span>
     </button>
   );
 }
 
-function TimeControlPicker(props: {
-  value: TimeControlId;
-  onChange: (id: TimeControlId) => void;
-}) {
+function TimeControlPicker(props: { value: TimeControlId; onChange: (id: TimeControlId) => void }) {
   return (
     <div class="home-tc" role="radiogroup" aria-label="Ritmo de juego">
       {Object.values(TIME_CONTROLS).map((tc) => {
@@ -175,13 +143,11 @@ function TimeControlPicker(props: {
             role="radio"
             aria-checked={on}
             data-testid={`tc-${tc.id}`}
-            class={`home-tc__opt${on ? " is-selected" : ""}`}
+            class={`home-tc__opt${on ? ' is-selected' : ''}`}
             onClick={() => props.onChange(tc.id)}
           >
             <span class="home-tc__name display">{tc.name}</span>
-            <span class="home-tc__tag">
-              {tc.id === "bala" ? "1 min" : tc.tagline}
-            </span>
+            <span class="home-tc__tag">{tc.id === 'bala' ? '1 min' : tc.tagline}</span>
           </button>
         );
       })}
@@ -196,27 +162,27 @@ const NAV: ReadonlyArray<{
   Icon: (p: { size?: number }) => JSX.Element;
 }> = [
   {
-    route: { name: "squad" },
-    testId: "nav-squad",
-    label: "Escuadrón",
+    route: { name: 'squad' },
+    testId: 'nav-squad',
+    label: 'Escuadrón',
     Icon: SquadIcon,
   },
   {
-    route: { name: "book" },
-    testId: "nav-book",
-    label: "Tácticas",
+    route: { name: 'book' },
+    testId: 'nav-book',
+    label: 'Tácticas',
     Icon: BookIcon,
   },
   {
-    route: { name: "profile" },
-    testId: "nav-profile",
-    label: "Perfil",
+    route: { name: 'profile' },
+    testId: 'nav-profile',
+    label: 'Perfil',
     Icon: ProfileIcon,
   },
   {
-    route: { name: "settings" },
-    testId: "nav-settings",
-    label: "Ajustes",
+    route: { name: 'settings' },
+    testId: 'nav-settings',
+    label: 'Ajustes',
     Icon: SettingsIcon,
   },
 ];
@@ -227,17 +193,14 @@ function InstallStrip() {
     return (
       <div class="home-install">
         <DownloadIcon size={20} />
-        <span class="home-install__text">
-          Instálalo y juega a pantalla completa
-        </span>
+        <span class="home-install__text">Instálalo y juega a pantalla completa</span>
         <Button
           size="small"
           variant="gold"
           testId="home-install"
           onClick={() => {
             void promptInstall().then((ok) => {
-              if (ok)
-                toast("¡Instalado! Búscalo en tu pantalla de inicio", "good");
+              if (ok) toast('¡Instalado! Búscalo en tu pantalla de inicio', 'good');
             });
           }}
         >
@@ -251,17 +214,16 @@ function InstallStrip() {
       <div class="home-install" data-testid="home-ios-hint">
         <DownloadIcon size={20} />
         <span class="home-install__text">
-          Tenlo como app: en Safari,{" "}
-          <b>Compartir → Añadir a pantalla de inicio</b>
+          Tenlo como app: en Safari, <b>Compartir → Añadir a pantalla de inicio</b>
         </span>
         <button
           type="button"
           class="home-install__close"
           aria-label="Cerrar pista"
           onClick={() => {
-            audio.play("ui-close");
+            audio.play('ui-close');
             try {
-              window.localStorage.setItem(IOS_HINT_KEY, "1");
+              window.localStorage.setItem(IOS_HINT_KEY, '1');
             } catch {
               // Sin almacenamiento: se oculta solo en esta visita.
             }
@@ -281,13 +243,13 @@ export function HomeScreen() {
   const tc = profile.value.lastTimeControl;
 
   useEffect(() => {
-    audio.setMood("menu");
+    audio.setMood('menu');
   }, []);
 
   const pickTc = (id: TimeControlId): void => {
     if (id === tc) return;
-    audio.play("ui-toggle");
-    haptic("select");
+    audio.play('ui-toggle');
+    haptic('select');
     store.setLastChoices({ timeControl: id });
   };
 
@@ -310,22 +272,12 @@ export function HomeScreen() {
 
         <section class="home-play" aria-label="Jugar">
           <TimeControlPicker value={tc} onChange={pickTc} />
-          <Button
-            size="big"
-            block
-            testId="home-challenge"
-            onClick={() => go({ name: "lobby", mode: "host" })}
-          >
+          <Button size="big" block testId="home-challenge" onClick={() => go({ name: 'lobby', mode: 'host' })}>
             <LinkIcon size={26} />
             Retar a un amigo
           </Button>
           <div class="home-play__row">
-            <Button
-              variant="ghost"
-              block
-              testId="home-join"
-              onClick={() => go({ name: "lobby", mode: "join" })}
-            >
+            <Button variant="ghost" block testId="home-join" onClick={() => go({ name: 'lobby', mode: 'join' })}>
               <KeyIcon size={22} />
               Tengo un código
             </Button>
@@ -334,7 +286,7 @@ export function HomeScreen() {
               block
               testId="home-play-bot"
               onClick={() => {
-                audio.play("ui-open");
+                audio.play('ui-open');
                 setBotOpen(true);
               }}
             >
@@ -354,8 +306,8 @@ export function HomeScreen() {
             class="home-nav__item"
             data-testid={testId}
             onClick={() => {
-              audio.play("ui-open");
-              haptic("tap");
+              audio.play('ui-open');
+              haptic('tap');
               go(route);
             }}
           >
@@ -365,11 +317,7 @@ export function HomeScreen() {
         ))}
       </nav>
 
-      <BotSheet
-        open={botOpen}
-        onClose={() => setBotOpen(false)}
-        timeControl={tc}
-      />
+      <BotSheet open={botOpen} onClose={() => setBotOpen(false)} timeControl={tc} />
     </div>
   );
 }

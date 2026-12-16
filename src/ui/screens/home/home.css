@@ -232,9 +232,7 @@
   gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-3) var(--sp-2);
   border-top: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, rgba(var(--violet-rgb), 0.06), transparent),
-    var(--bg-1);
+  background: linear-gradient(180deg, rgba(var(--violet-rgb), 0.06), transparent), var(--bg-1);
 }
 .home-nav__item {
   min-height: 52px;
@@ -395,11 +393,7 @@
   box-shadow: 0 0 0 2px var(--piece-b-stroke);
 }
 .home-bot__swatch--random {
-  background: linear-gradient(
-    90deg,
-    var(--piece-w-fill) 50%,
-    var(--piece-b-fill) 50%
-  );
+  background: linear-gradient(90deg, var(--piece-w-fill) 50%, var(--piece-b-fill) 50%);
   box-shadow: 0 0 0 2px var(--violet);
 }
 

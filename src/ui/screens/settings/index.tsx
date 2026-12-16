@@ -1,10 +1,175 @@
-// PROVISIONAL: lo sustituye el agente dueño de esta pantalla.
-import { TopBar } from '../../components';
+// Ajustes: sonido, vibración, movimiento, calidad, instalación y borrado de progreso.
+import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import type { Settings } from '../../../meta';
+import { Button, Sheet, TopBar } from '../../components';
+import { audio, canInstall, haptic, needsIosInstallHint, promptInstall, settings, store, toast } from '../../services';
+import './settings.css';
+
+function Slider(props: { id: string; label: string; hint: string; value: number; onChange: (v: number) => void; testId: string }) {
+  const pct = Math.round(props.value * 100);
+  return (
+    <div class="set-row set-row--slider">
+      <div class="set-row__text">
+        <label class="set-row__label" for={props.id}>
+          {props.label}
+        </label>
+        <span class="set-row__hint">{props.hint}</span>
+      </div>
+      <span class="set-slider__val display tabular" aria-hidden="true">
+        {pct}%
+      </span>
+      <input
+        id={props.id}
+        class="set-slider"
+        data-testid={props.testId}
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={pct}
+        style={{ '--pct': `${pct}%` }}
+        aria-valuetext={`${pct} por ciento`}
+        onInput={(e) => props.onChange(Number((e.currentTarget as HTMLInputElement).value) / 100)}
+        // Al soltar suena un toque para oír el volumen elegido.
+        onChange={() => audio.play('ui-tap')}
+      />
+    </div>
+  );
+}
+
+function Switch(props: { label: string; hint: string; on: boolean; onToggle: () => void; testId: string; extra?: ComponentChildren }) {
+  return (
+    <button type="button" class="set-row set-row--switch" role="switch" aria-checked={props.on} data-testid={props.testId} data-on={props.on ? 'true' : 'false'} onClick={props.onToggle}>
+      <span class="set-row__text">
+        <span class="set-row__label">{props.label}</span>
+        <span class="set-row__hint">{props.hint}</span>
+        {props.extra}
+      </span>
+      <span class={`set-switch${props.on ? ' is-on' : ''}`} aria-hidden="true">
+        <span class="set-switch__knob" />
+      </span>
+    </button>
+  );
+}
+
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
 export function SettingsScreen() {
+  const s = settings.value;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const update = (patch: Partial<Settings>): void => store.updateSettings(patch);
+
+  const toggle = (patch: Partial<Settings>): void => {
+    update(patch);
+    audio.play('ui-toggle');
+    haptic('select');
+  };
+
+  const install = async (): Promise<void> => {
+    const ok = await promptInstall();
+    if (ok) toast('¡Instalada! Búscala en tu pantalla de inicio.', 'good');
+  };
+
+  const doReset = (): void => {
+    store.reset();
+    setConfirmOpen(false);
+    audio.play('ui-confirm');
+    toast('Progreso borrado. Empiezas de cero.', 'info');
+  };
+
   return (
-    <div class="app-shell">
-      <TopBar title="SettingsScreen" />
+    <div class="app-shell settings">
+      <TopBar title="Ajustes" tone="cyan" />
+      <div class="settings__body">
+        <section class="set-group panel">
+          <h2 class="set-group__title display">Sonido</h2>
+          <Slider id="set-sfx" testId="set-sfx" label="Efectos" hint="Golpes, jugadas y botones" value={s.sfxVolume} onChange={(v) => update({ sfxVolume: v })} />
+          <Slider id="set-music" testId="set-music" label="Música" hint="La banda sonora de la arena" value={s.musicVolume} onChange={(v) => update({ musicVolume: v })} />
+          <Switch
+            testId="set-haptics"
+            label="Vibración"
+            hint="Un zumbido en cada toque y jugada"
+            on={s.haptics}
+            onToggle={() => toggle({ haptics: !s.haptics })}
+            extra={canVibrate ? null : <span class="set-row__note">Este dispositivo no permite vibrar (los iPhone no).</span>}
+          />
+        </section>
+
+        <section class="set-group panel">
+          <h2 class="set-group__title display">Partida</h2>
+          <Switch testId="set-emotes" label="Silenciar emotes del rival" hint="Sin caritas ni burlas mientras juegas" on={s.emotesMuted} onToggle={() => toggle({ emotesMuted: !s.emotesMuted })} />
+          <Switch
+            testId="set-reduced"
+            label="Reducir movimiento"
+            hint="Menos temblores, destellos y animaciones"
+            on={s.reducedMotion}
+            onToggle={() => toggle({ reducedMotion: !s.reducedMotion })}
+          />
+          <button
+            type="button"
+            class="set-row set-row--switch"
+            data-testid="set-quality"
+            data-quality={s.quality}
+            aria-label={`Calidad gráfica: ${s.quality === 'high' ? 'alta' : 'baja'}. Toca para cambiar.`}
+            onClick={() => toggle({ quality: s.quality === 'high' ? 'low' : 'high' })}
+          >
+            <span class="set-row__text">
+              <span class="set-row__label">Calidad gráfica</span>
+              <span class="set-row__hint">Si tu móvil va justo, elige Baja: menos brillos y partículas</span>
+            </span>
+            <span class="set-seg" aria-hidden="true">
+              <span class={`set-seg__opt${s.quality === 'high' ? ' is-on' : ''}`}>Alta</span>
+              <span class={`set-seg__opt${s.quality === 'low' ? ' is-on' : ''}`}>Baja</span>
+            </span>
+          </button>
+        </section>
+
+        {canInstall.value ? (
+          <section class="set-group panel">
+            <h2 class="set-group__title display">Instalar</h2>
+            <p class="set-text">Ponla en tu pantalla de inicio: se abre a pantalla completa y funciona como una app de verdad.</p>
+            <Button variant="lime" block testId="set-install" onClick={() => void install()}>
+              Instalar la app
+            </Button>
+          </section>
+        ) : needsIosInstallHint ? (
+          <section class="set-group panel" data-testid="set-install-ios">
+            <h2 class="set-group__title display">Instalar en iPhone</h2>
+            <p class="set-text">
+              Toca el botón <b>Compartir</b> de Safari y elige <b>Añadir a pantalla de inicio</b>. Así se abre a pantalla completa, como una app.
+            </p>
+          </section>
+        ) : null}
+
+        <section class="set-group set-group--danger panel">
+          <h2 class="set-group__title display">Zona peligrosa</h2>
+          <p class="set-text">Borra trofeos, tácticas, desbloqueos, historial, apodo y ajustes. Vuelves a ser un recién llegado.</p>
+          <Button variant="red" block testId="set-reset" onClick={() => setConfirmOpen(true)}>
+            Borrar mi progreso
+          </Button>
+        </section>
+
+        <footer class="set-foot">
+          <span class="set-foot__name display neon-text-cyan">Reyes de Neón</span>
+          <p>Ajedrez relámpago con guerreros de neón: juega con tus amigos por enlace o contra el bot.</p>
+          <p>Sin cuentas ni registros. Todo lo que guardas, tu progreso y tus ajustes, vive solo en tu teléfono.</p>
+        </footer>
+      </div>
+
+      <Sheet open={confirmOpen} onClose={() => setConfirmOpen(false)} title="¿Borrar todo?">
+        <p class="set-text set-text--center">
+          Perderás tus <b>trofeos</b>, tu <b>libro de tácticas</b>, los <b>tableros y emotes</b> desbloqueados, tu <b>historial</b> y tu <b>apodo</b>.
+        </p>
+        <p class="set-text set-text--center set-text--warn">No hay vuelta atrás: no guardamos copia en ningún sitio.</p>
+        <Button variant="red" block testId="set-reset-confirm" onClick={doReset}>
+          Sí, borrar todo
+        </Button>
+        <Button variant="ghost" block testId="set-reset-cancel" onClick={() => setConfirmOpen(false)}>
+          No, me quedo
+        </Button>
+      </Sheet>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 // Retrato animado de un personaje (canvas de src/stage) envuelto para Preact.
 // Lo usan el inicio, la sala online y el primer uso.
-import { useEffect, useRef } from "preact/hooks";
-import { mountPortrait, type PortraitHandle } from "../../../stage";
-import type { ClipName } from "../../../shared/characters";
-import type { Color, PieceType } from "../../../shared/types";
-import { equippedTheme, reducedMotion } from "../../services";
+import { useEffect, useRef } from 'preact/hooks';
+import { mountPortrait, type PortraitHandle } from '../../../stage';
+import type { ClipName } from '../../../shared/characters';
+import type { Color, PieceType } from '../../../shared/types';
+import { equippedTheme, reducedMotion } from '../../services';
 
 export interface PortraitRef {
   /** Lanza un clip de una vez (p. ej. 'cheer') y vuelve al de base. */
@@ -22,7 +22,7 @@ export function Portrait(props: {
 }) {
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<PortraitHandle | null>(null);
-  const baseClip = props.clip ?? "idle";
+  const baseClip = props.clip ?? 'idle';
   const theme = equippedTheme.value;
   const still = reducedMotion.value;
 
@@ -39,11 +39,7 @@ export function Portrait(props: {
         size: props.size,
       });
       // Con menos movimiento: una pose quieta y reconocible.
-      if (still)
-        h.freeze(
-          baseClip === "cheer" || baseClip === "attack" ? "ready" : baseClip,
-          0.35,
-        );
+      if (still) h.freeze(baseClip === 'cheer' || baseClip === 'attack' ? 'ready' : baseClip, 0.35);
     } catch {
       // Si la arena no puede dibujar (navegador sin canvas), el hueco queda vacío sin romper la pantalla.
       h = null;

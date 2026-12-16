@@ -37,6 +37,8 @@ interface Item {
   ease: Easing;
   started: boolean;
   done: boolean;
+  /** Quién lo programó (p. ej. el id de una táctica); null = la jugada base. */
+  tag: string | null;
 }
 
 type NumericKeys<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
@@ -52,6 +54,19 @@ export class Timeline {
   private _cursor = 0;
   private _time = 0;
   private _done = false;
+
+  /**
+   * Etiqueta que reciben los elementos que se añadan a partir de ahora (p. ej. el id de la táctica
+   * cuya coreografía los programa). Mientras se ejecuta un elemento etiquetado, vale su etiqueta: lo
+   * que este añada en caliente hereda la misma.
+   */
+  tag: string | null = null;
+  /**
+   * Cortafuegos: si se define, un fallo (excepción) de una llamada o tween ETIQUETADO no se propaga;
+   * se avisa aquí, el elemento se da por terminado y la línea de tiempo sigue. Los elementos sin
+   * etiqueta (la jugada base) se ejecutan sin red, como siempre.
+   */
+  onError: ((err: unknown, tag: string) => void) | null = null;
 
   /** Tiempo transcurrido (ms). */
   get time(): number {
@@ -123,7 +138,7 @@ export class Timeline {
    */
   add(ms: number, child: Timeline): this {
     for (const it of child.items) {
-      this.push(ms + it.start, ms + it.end, it.call, it.apply, it.onStart, it.ease);
+      this.push(ms + it.start, ms + it.end, it.call, it.apply, it.onStart, it.ease, it.tag ?? this.tag);
     }
     // Respeta también una espera final de la hija.
     this.maxEnd = Math.max(this.maxEnd, ms + child.duration);
@@ -199,11 +214,7 @@ export class Timeline {
       const it = tweens[i];
       if (it.done) continue;
       if (it.start > t) break;
-      if (!it.started) {
-        it.started = true;
-        if (it.onStart) it.onStart();
-      }
-      it.apply!(it.ease((t - it.start) / (it.end - it.start)));
+      this.runTween(it, it.ease((t - it.start) / (it.end - it.start)));
     }
 
     if (t >= this.duration && this.endPtr >= this.byEnd.length && this.sorted) this._done = true;
@@ -229,15 +240,50 @@ export class Timeline {
       this.endPtr++;
       if (it.done) continue;
       it.done = true;
-      if (it.call) {
-        it.call(skipped);
-      } else {
-        if (!it.started) {
-          it.started = true;
-          if (it.onStart) it.onStart();
-        }
-        it.apply!(1);
+      if (it.call) this.runCall(it, skipped);
+      else this.runTween(it, 1);
+    }
+  }
+
+  private runCall(it: Item, skipped: boolean): void {
+    if (it.tag === null || !this.onError) {
+      it.call!(skipped);
+      return;
+    }
+    const prev = this.tag;
+    this.tag = it.tag;
+    try {
+      it.call!(skipped);
+    } catch (err) {
+      this.onError(err, it.tag);
+    } finally {
+      this.tag = prev;
+    }
+  }
+
+  private runTween(it: Item, k: number): void {
+    if (it.tag === null || !this.onError) {
+      if (!it.started) {
+        it.started = true;
+        if (it.onStart) it.onStart();
       }
+      it.apply!(k);
+      return;
+    }
+    const prev = this.tag;
+    this.tag = it.tag;
+    try {
+      if (!it.started) {
+        it.started = true;
+        if (it.onStart) it.onStart();
+      }
+      it.apply!(k);
+    } catch (err) {
+      // Un tween que falla no se vuelve a llamar (ni fotograma a fotograma ni al saltar).
+      it.done = true;
+      this.onError(err, it.tag);
+    } finally {
+      this.tag = prev;
     }
   }
 
@@ -248,10 +294,11 @@ export class Timeline {
     apply: TweenApply | null,
     onStart: (() => void) | null,
     ease: Easing,
+    tag: string | null = this.tag,
   ): void {
     const s = Math.max(0, start);
     const e = Math.max(s, end);
-    this.items.push({ start: s, end: e, idx: this.items.length, call, apply, onStart, ease, started: false, done: false });
+    this.items.push({ start: s, end: e, idx: this.items.length, call, apply, onStart, ease, started: false, done: false, tag });
     if (e > this.maxEnd) this.maxEnd = e;
     this.sorted = false;
     this._done = false;

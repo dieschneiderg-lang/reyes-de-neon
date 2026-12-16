@@ -1,7 +1,7 @@
 // Emotes: Chispa, el robot recluta (cabeza-casco redonda, visor oscuro con ojos de neón y antena con
 // chispa), pone cara para cada ocasión. SVG en línea, cuadrados, pensados para leerse a 40 px.
 // Contrato fijo: <EmoteIcon id size? /> dibuja el emote.
-import type { ComponentChildren, JSX } from 'preact';
+import type { CSSProperties, ComponentChildren, JSX } from 'preact';
 import { EMOTE_NAMES } from '../../meta';
 import type { EmoteId } from '../../shared/types';
 
@@ -23,7 +23,7 @@ const C = {
 } as const;
 
 type Paint = { fill?: string; stroke?: string; w?: number };
-function st(p: Paint): JSX.CSSProperties {
+function st(p: Paint): CSSProperties {
   return {
     fill: p.fill ?? 'none',
     stroke: p.stroke ?? 'none',

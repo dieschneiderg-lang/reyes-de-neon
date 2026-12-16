@@ -6,7 +6,7 @@ import { parseFenPlacement } from '../board/fen';
 import { Camera } from '../fx/camera';
 import { FxLayer } from '../fx/layer';
 import { Scheduler } from '../time/timeline';
-import { registerChoreography } from './choreography';
+import { registerChoreography, resetChoreoWarnings } from './choreography';
 import { MoveDirector } from './director';
 import { World } from './world';
 import GAME from './fixtures/sample-game.json';
@@ -178,5 +178,74 @@ describe('coreografías de tácticas (fase 2)', () => {
     expect(calls).toEqual(['before', 'during 150 true true', 'after', 'impact', 'end']);
     expect(ms).toBeGreaterThan(650);
     expect(world.verify(parseFenPlacement(RECORDS[nxf7].fenAfter))).toEqual([]);
+  });
+
+  it('cortafuegos: una coreografía que falla en cualquier gancho (o en su línea de tiempo) no rompe la jugada', () => {
+    resetChoreoWarnings();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const boom = (): never => {
+      throw new Error('coreografía rota');
+    };
+    const offs = [
+      registerChoreography('tenedor', { before: boom, during: boom, after: boom }),
+      registerChoreography('jaque', {
+        during: (ctx) => {
+          ctx.timeline.at(ctx.times.arrive, boom);
+          ctx.timeline.tween(ctx.times.arrive, 300, boom);
+          // Lo que una llamada etiquetada añade en caliente también va protegido.
+          ctx.timeline.at(ctx.times.impact, () => void ctx.timeline.at(ctx.times.end, boom));
+        },
+      }),
+      // Una coreografía sana en la misma jugada sigue funcionando.
+      registerChoreography('pieza-colgada', { after: (ctx) => void ctx.timeline.at(ctx.times.end, () => calls.push('sana')) }),
+    ];
+    const calls: string[] = [];
+    const tactics: TacticEvent[] = [
+      { id: 'tenedor', by: 'w', actor: 'f7', targets: ['d8', 'h8'], intensity: 3 },
+      { id: 'jaque', by: 'w', actor: 'f7', targets: ['e8'], intensity: 2 },
+      { id: 'pieza-colgada', by: 'w', actor: 'f7', targets: ['f7'], intensity: 3 },
+    ];
+    const nxf7 = RECORDS.findIndex((r) => r.san === 'Nxf7');
+    try {
+      // Reproducida fotograma a fotograma…
+      const a = setup();
+      for (let i = 0; i < nxf7; i++) void a.director.play(RECORDS[i], [], { instant: true });
+      expect(() => a.director.play(RECORDS[nxf7], tactics)).not.toThrow();
+      expect(() => a.run()).not.toThrow();
+      expect(a.director.animating).toBe(false);
+      expect(a.world.verify(parseFenPlacement(RECORDS[nxf7].fenAfter))).toEqual([]);
+      // …y saltada al final (ritmo bala).
+      const b = setup();
+      for (let i = 0; i < nxf7; i++) void b.director.play(RECORDS[i], [], { instant: true });
+      void b.director.play(RECORDS[nxf7], tactics);
+      b.step(50);
+      expect(() => b.director.play(RECORDS[nxf7 + 1], [])).not.toThrow();
+      b.run();
+      expect(b.world.verify(parseFenPlacement(RECORDS[nxf7 + 1].fenAfter))).toEqual([]);
+    } finally {
+      for (const off of offs) off();
+    }
+    expect(calls).toEqual(['sana', 'sana']);
+    // Un aviso por táctica y fase, no uno por fotograma.
+    const keys = warn.mock.calls.map((c) => String(c[0]));
+    expect(keys.filter((k) => k.includes('«tenedor»'))).toHaveLength(3);
+    expect(keys.filter((k) => k.includes('«jaque»'))).toHaveLength(1);
+    expect(keys.some((k) => k.includes('pieza-colgada'))).toBe(false);
+    expect(keys.some((k) => k.includes('no coincidía'))).toBe(false);
+  });
+
+  it('el preámbulo se recorta al presupuesto de la intensidad (1–2: sin preámbulo)', () => {
+    const seen: number[] = [];
+    const off = registerChoreography('cambio', {
+      before: () => 5000,
+      during: (ctx) => void seen.push(ctx.times.start),
+    });
+    const { director, run } = setup();
+    void director.play(RECORDS[0], [{ id: 'cambio', by: 'w', targets: [], intensity: 1 }]);
+    run();
+    void director.play(RECORDS[1], [{ id: 'cambio', by: 'b', targets: [], intensity: 4 }]);
+    run();
+    off();
+    expect(seen).toEqual([0, 200]);
   });
 });
