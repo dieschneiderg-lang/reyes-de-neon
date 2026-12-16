@@ -4,7 +4,7 @@
  *
  *   npm run build && npx vite preview --port 4173 --strictPort &
  *   node scripts/peer-server.mjs --quiet &
- *   node scripts/e2e.cjs            (BASE=http://localhost:4173/  OUT=/tmp/e2e)
+ *   node scripts/e2e.cjs            (BASE=http://localhost:4173/  OUT=/tmp/e2e  PROXY=  SKIP_ONLINE=)
  *
  * Cubre: primer uso → inicio → partida contra el bot (jugadas, rendición, resultado, trofeos) y
  * partida online entre dos navegadores por enlace de sala (jugadas, mate, revancha, emote).
@@ -203,10 +203,12 @@ async function onlineGame(browser) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  // PROXY=http://host:puerto para salir por un proxy; SKIP_ONLINE=1 para probar solo contra el bot
+  // (p. ej. contra la web publicada desde una red que no deja pasar WebSockets).
+  const browser = await chromium.launch(process.env.PROXY ? { proxy: { server: process.env.PROXY } } : {});
   try {
     await botGame(browser);
-    await onlineGame(browser);
+    if (!process.env.SKIP_ONLINE) await onlineGame(browser);
   } catch (e) {
     failed++;
     console.log('EXCEPCIÓN:', e.message);

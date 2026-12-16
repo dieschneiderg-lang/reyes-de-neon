@@ -10,7 +10,6 @@ import {
   isOnlineSupported,
   normalizeRoomCode,
   parseRoomFromUrl,
-  peerOptionsFromUrl,
   roomLink,
   type NetErrorCode,
   type NetStatus,
@@ -108,10 +107,10 @@ function Lobby(props: { mode: 'host' | 'join'; join?: string }) {
   const [guestTc, setGuestTc] = useState<TimeControl | null>(null);
 
   if (!sessionRef.current) {
-    sessionRef.current = new NetSession({
-      me: store.playerInfo(),
-      peerOptions: peerOptionsFromUrl(window.location.href),
-    });
+    // Sin `peerOptions`: la sesión usa el servidor público de salas. Los parámetros `peer*` de la URL
+    // (servidor de pruebas) los lee ella misma y SOLO en desarrollo o en red local; pasarlos desde aquí
+    // dejaría que un enlace manipulado desviara la partida a un servidor ajeno.
+    sessionRef.current = new NetSession({ me: store.playerInfo() });
   }
   const session = sessionRef.current;
 
