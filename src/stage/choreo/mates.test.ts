@@ -6,7 +6,7 @@ import { Camera } from '../fx/camera';
 import { FxLayer } from '../fx/layer';
 import { budgetFor, choreographyFor, choreographyLayer, resetChoreoWarnings } from '../play/choreography';
 import { MoveDirector } from '../play/director';
-import { World } from '../play/world';
+import { World, type Entity } from '../play/world';
 import { Scheduler } from '../time/timeline';
 import { MATES } from './mates';
 import { installChoreographies } from './index';
@@ -171,22 +171,43 @@ describe('mates y ahogado: coreografías propias', () => {
     // Es la cinemática del juego: que se note (más de un segundo añadido en los mates).
     if (id !== 'ahogado') expect(ms - base, id).toBeGreaterThan(1000);
     expect(s.banners).toEqual([TACTIC_INFO[id].banner]);
+    const rec = record(c);
     for (const e of s.world.entities) {
-      expect(e.puppet.clipName, `${id}: ${e.square}`).toMatch(/^(idle|ready)$/);
+      // El rey que recibe mate se queda tumbado (su 'die' termina en pose fija); el resto, en reposo.
+      const mated = rec.isCheckmate && e.type === 'k' && e.color !== rec.color;
+      expect(e.puppet.clipName, `${id}: ${e.square}`).toMatch(mated ? /^die$/ : /^(idle|ready)$/);
       expect(e.scale, `${id}: escala de ${e.square}`).toBe(1);
       expect(e.alpha, `${id}: alfa de ${e.square}`).toBe(1);
       expect(e.puppet.rate, `${id}: velocidad de ${e.square}`).toBeCloseTo(1, 6);
     }
   });
 
-  it('el rey se hunde (escala) y el peón crece; el beso funde al rey y el ahogado apaga el resto', () => {
+  it('el rey cae con su clip die (sin encogerse ni desvanecerse), el peón crece; el beso funde al rey y el ahogado apaga el resto', () => {
     const run = (id: keyof typeof CASES) => {
       const s = setup(CASES[id]);
       void s.director.play(record(CASES[id]), eventsOf(CASES[id]));
       s.run();
       return s.stats();
     };
-    expect(run('mate').minScale).toBeLessThan(0.9);
+    for (const id of ids.filter((x) => x !== 'ahogado') as (keyof typeof CASES)[]) {
+      const c = CASES[id];
+      const rec = record(c);
+      const s = setup(c);
+      const seen = new Set<string>();
+      void s.director.play(rec, eventsOf(c));
+      let king: Entity | undefined;
+      while (s.director.animating) {
+        s.step(1, 16);
+        king = s.world.entities.find((e) => e.type === 'k' && e.color !== rec.color);
+        if (king) seen.add(king.puppet.clipName);
+      }
+      expect(seen.has('die'), id).toBe(true);
+      // Tumbado, en el último fotograma del clip, visible y a su tamaño.
+      for (let i = 0; i < 150; i++) s.step(1, 16);
+      expect(king!.puppet.clipName, id).toBe('die');
+      expect(king!.puppet.ended, id).toBe(true);
+      expect(king!.alpha, id).toBe(1);
+    }
     expect(run('mate').minRate).toBeLessThan(0.5);
     expect(run('mate-peon').maxScale).toBeGreaterThan(1.3);
     expect(run('mate-beso').minAlpha).toBeLessThan(0.5);

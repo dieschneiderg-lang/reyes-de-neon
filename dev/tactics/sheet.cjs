@@ -16,7 +16,8 @@
  *   --from=0.25       empieza en esa fracción de la duración (por defecto 0: se ve la salida)
  * Salida: <carpeta>/<id>.png (los ':' de combo:… se cambian por '_'). En cada fotograma, arriba,
  * el instante en ms; en la cabecera, la jugada, las tácticas detectadas, la duración total, los
- * carteles y los sonidos pedidos. Mírala con un visor de imágenes (o la herramienta Read).
+ * carteles, las etiquetas y los sonidos pedidos; si se incumple la política (≤ 1 cartel, ≤ 1 sonido de
+ * táctica, ≤ 2 etiquetas) sale un aviso «POLÍTICA» en rojo. Mírala con un visor de imágenes (o la herramienta Read).
  *
  * Requiere Playwright (instalado globalmente: se resuelve con require('playwright')) y sharp
  * (node_modules del proyecto).
@@ -100,12 +101,20 @@ const text = (w, h, lines, size, color, bg) =>
         .png()
         .toBuffer());
     }
-    const extra = await page.evaluate(() => ({ banners: [...window.__tactics.banners], sounds: [...window.__tactics.sounds] }));
+    const extra = await page.evaluate(() => ({ banners: [...window.__tactics.banners], sounds: [...window.__tactics.sounds], labels: [...window.__tactics.labels] }));
+    // Política por jugada: ≤ 1 cartel, ≤ 1 sonido de táctica, ≤ 2 etiquetas.
+    const tacticSounds = extra.sounds.filter((s) => s.startsWith('tactic-'));
+    const policy = [];
+    if (extra.banners.length > 1) policy.push(`${extra.banners.length} carteles`);
+    if (tacticSounds.length > 1) policy.push(`${tacticSounds.length} sonidos de táctica`);
+    if (extra.labels.length > 2) policy.push(`${extra.labels.length} etiquetas`);
+    if (policy.length) errors.push(`POLÍTICA: ${policy.join(', ')}`);
     const tileH = (await sharp(tiles[0]).metadata()).height;
     const W = WIDTH * FRAMES + 4 * (FRAMES - 1);
     const headerLines = [
       `${id} — ${info.san} — ${info.ids.join(', ') || 'nada detectado'} — ${total} ms`,
-      `carteles: ${extra.banners.join(' | ') || '—'}   sonidos: ${extra.sounds.join(', ') || '—'}`,
+      `carteles: ${extra.banners.join(' | ') || '—'}   etiquetas: ${extra.labels.join(' | ') || '—'}`,
+      `sonidos: ${extra.sounds.join(', ') || '—'}`,
     ];
     if (errors.length) headerLines.push(`AVISOS: ${errors.slice(0, 2).join(' / ').slice(0, 160)}`);
     const headH = headerLines.length * 17 + 6;

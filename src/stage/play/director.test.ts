@@ -110,6 +110,65 @@ describe('playMove: invariante sobre una partida completa', () => {
   });
 });
 
+describe('playMove: al cerrar o saltar una jugada, todos en su clip de fondo', () => {
+  /** ¿Está en reposo? (el rey que recibe mate es la excepción: se queda tumbado). */
+  const rested = (world: World, rec: MoveRecord): string[] =>
+    world.entities
+      .filter((e) => {
+        const mated = rec.isCheckmate && e.type === 'k' && e.color !== rec.color;
+        return mated ? e.puppet.clipName !== 'die' : !(e.puppet.inBase && e.puppet.clipName === e.puppet.base);
+      })
+      .map((e) => `${e.square}:${e.puppet.clipName}`);
+
+  const PINCHO: MoveRecord = {
+    from: 'h1', to: 'h8', color: 'w', piece: 'r', san: 'Rh8+', uci: 'h1h8', isEnPassant: false, castle: null,
+    isCheck: true, isCheckmate: false, fenAfter: 'q3k2R/8/8/8/8/8/8/6K1 b - - 1 1', ply: 1,
+  };
+
+  it('saltar justo después de un jaque no deja al rey en su clip de golpe (sin tácticas)', () => {
+    const { world, director, step } = setup();
+    world.sync(parseFenPlacement('q3k3/8/8/8/8/8/8/6KR w - - 0 1'));
+    void director.play(PINCHO);
+    // Avanza hasta que el rey encaja el jaque y salta ahí mismo (el jugador ya movió otra vez).
+    let n = 0;
+    while (world.at('e8')!.puppet.clipName !== 'hit' && n++ < 200) step(16);
+    expect(world.at('e8')!.puppet.clipName).toBe('hit');
+    director.finishCurrent();
+    expect(rested(world, PINCHO)).toEqual([]);
+  });
+
+  it('en toda la partida de ejemplo, saltada en cualquier fotograma o terminada, nadie se queda fuera del reposo', () => {
+    for (const frames of [3, 12, 24, 40]) {
+      const { world, director, step } = setup();
+      for (const rec of RECORDS) {
+        void director.play(rec);
+        for (let k = 0; k < frames && director.animating; k++) step(16);
+        director.finishCurrent();
+        expect(rested(world, rec), `${rec.san} saltada a ${frames} fotogramas`).toEqual([]);
+      }
+    }
+    const { world, director, run } = setup();
+    for (const rec of RECORDS) {
+      void director.play(rec);
+      run();
+      expect(rested(world, rec), rec.san).toEqual([]);
+    }
+  });
+
+  it('con mate, el rey cae con su clip die y se queda tumbado', () => {
+    const { world, director, run } = setup();
+    for (const rec of RECORDS) {
+      void director.play(rec);
+      run();
+    }
+    const last = RECORDS[RECORDS.length - 1];
+    expect(last.isCheckmate).toBe(true);
+    const king = world.entities.find((e) => e.type === 'k' && e.color !== last.color)!;
+    expect(king.puppet.clipName).toBe('die');
+    expect(king.alpha).toBe(1);
+  });
+});
+
 describe('playMove: tiempos y sonido', () => {
   it('jugada normal 180–260 ms; captura 420–650 ms', () => {
     const { director, run } = setup();

@@ -17,7 +17,7 @@
  *                        (rey, dama, torre) como en un retrato de grupo… dentro de la mira.
  *   · ataque-descubierto la que se aparta deja un hueco que destella; por él crece el rayo de la de atrás.
  *   · clavada-absoluta   cadena roja arma → clavada → rey; la clavada queda «remachada» al suelo
- *                        (aro que se cierra, chispas hacia abajo, onda) y forcejea (clip 'pinned').
+ *                        (un candado de neón sobre ella, chispas hacia abajo, onda) y forcejea (clip 'pinned').
  *   · clavada-relativa   cadena fina y espaciada (a trazos) hasta la pieza valiosa; la clavada duda,
  *                        nerviosa (respingos a un lado y a otro), y la de detrás brilla: «eso es lo que pierdes».
  *   · pincho             lanza de luz que crece, ensarta a la de delante, asoma por su espalda y sigue
@@ -372,9 +372,17 @@ const clavadaAbsoluta: Recipe = (ctx) => {
   // Cadena de energía: arma → clavada → su rey.
   kit.lines(ctx, { style: 'chain', at: A(ctx) + 20, color: t.danger, duration: kit.fit(ctx, A(ctx) + 20, 900, 300) });
   if (pinned) {
-    // Remache: un aro que se cierra, chispas clavadas al suelo y una onda. Ya no se mueve.
+    // Remache: un candado de neón se cierra sobre la clavada, chispas clavadas al suelo y una onda. Ya no se mueve.
     const lock = A(ctx) + 220;
-    kit.reticles(ctx, [pinned], { at: lock, color: t.cool, size: 0.3, duration: kit.fit(ctx, lock, 700, 200) });
+    const lockMs = kit.fit(ctx, lock, 760, 200);
+    const pinnedE = ctx.entityAt(pinned);
+    kit.at(ctx, lock, () => {
+      const head = (): FxPoint => {
+        const p = pinnedE ? ctx.pointOf(pinnedE, 'top') : { ...squareCenter(pinned), h: 0.8 };
+        return { bx: p.bx, by: p.by, h: p.h + 0.22 };
+      };
+      ctx.fx.shape(head, 'lock', { color: t.cool, size: 0.36, duration: lockMs });
+    });
     kit.at(ctx, lock + 60, () => {
       ctx.fx.sparks(kit.point(ctx, pinned), t.cool, kit.count(ctx, 8), { angle: Math.PI / 2, spread: 0.7, speed: [1.2, 2.6] });
       ctx.fx.shockwave(kit.ground(pinned), { color: t.cool, radius: 0.45, duration: 380 });
@@ -454,6 +462,8 @@ const rayosX: Recipe = (ctx) => {
   // El visor se enciende…
   kit.at(ctx, A(ctx), () => ctx.fx.sparkle(eye, t.side, kit.count(ctx, strong ? 6 : 3), { speed: [0.1, 0.5], size: [0.04, 0.08] }));
   flash(ctx, actor, A(ctx), 0.3, 140);
+  // El Vidente (alfil) mira con su ojo: clip 'cast' mientras dura el escaneo.
+  if (ctx.entityAt(actor)?.puppet.rig.def.piece === 'b') kit.channel(ctx, actor, { at: A(ctx), ms: strong ? 620 : 500 });
   // …el escáner atraviesa a la intermedia (translúcida: radiografiada) y marca a la de detrás.
   const scanAt = A(ctx) + 40;
   if (target) {

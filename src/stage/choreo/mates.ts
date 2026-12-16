@@ -7,9 +7,9 @@
  *
  * Los mates son la ÚNICA cinemática larga del juego (MATE_BUDGET, ~2,5 s). Cada uno tiene dos actos:
  *   1. FIRMA (≈ 0,7 s desde que llega quien remata): cuenta CÓMO fue el mate, distinta en cada id.
- *   2. CAÍDA DEL REY (común, para que todos los finales se reconozcan): la corona salta de la cabeza
- *      del rey, vuela en parábola y rueda por el suelo; el rey encaja el golpe y se hunde (se encoge);
- *      su bando se derrumba y el que gana lo celebra alrededor de quien remató.
+ *   2. CAÍDA DEL REY (común, para que todos los finales se reconozcan): el rey se desploma con su
+ *      clip 'die' (se le cae la corona y rueda) y se queda tumbado; su bando se derrumba y el que
+ *      gana lo celebra alrededor de quien remató.
  * Las firmas:
  *   · mate             golpe a cámara lenta (fotograma congelado + clips al 30 %), rayos dorados de
  *                      quien da mate al rey, mira que se cierra y onda grande.
@@ -21,7 +21,7 @@
  *                      rayos se cruzan en f7/f2, que estalla en dos ondas (la del alfil y la de la dama).
  *   · mate-loco        la diagonal entera se enciende como una pista de aterrizaje y cae un relámpago
  *                      vertical sobre el rey.
- *   · mate-beso        corazones de neón suben entre la dama y el rey, una cadena une a la protectora
+ *   · mate-beso        corazones de neón (formas trazadas) suben entre la dama y el rey, una cadena une a la protectora
  *                      con la dama («nadie la toca») y el rey se funde (se vuelve translúcido).
  *   · mate-charreteras las dos piezas a los lados del rey se encienden como hombreras, sueltan chispas y
  *                      le apuntan con un rayo: lo delatan.
@@ -164,66 +164,6 @@ function freezeFrame(ctx: ChoreoContext, t0: number, ms: number): void {
 
 // ── Acto común: la caída del rey ────────────────────────────────────────────────
 
-/**
- * La corona salta de la cabeza del rey, vuela en parábola alejándose de quien remata y rueda por el
- * suelo, donde se apaga. Es un glifo de neón (texto flotante) cuya posición se calcula en cada
- * fotograma; se descuenta la subida propia del texto flotante para que la trayectoria sea la nuestra.
- */
-function crownFlight(ctx: ChoreoContext, king: Entity, t0: number): void {
-  const dur = kit.fit(ctx, t0, 1500, 0);
-  if (dur < 500) return;
-  const t = kit.tones(ctx);
-  const foe = ctx.sideColor(king.color);
-  // Cae por DELANTE del rey (hacia abajo en pantalla) y hacia el centro del tablero: así se ve
-  // siempre, también con el rey en la fila de arriba o pegado a una banda.
-  // (Con el rey en la fila de abajo de la pantalla, cae un poco por detrás para no salirse.)
-  const row = boardRowFromTop(ctx, king);
-  const down = (ctx.world.orientation === 'w' ? -1 : 1) * (row === 7 ? -0.6 : 1);
-  const side = king.bx < 4 ? 1 : -1;
-  const topRow = row === 0;
-  const reach = ctx.reducedMotion ? 0.35 : 0.6;
-  const peak = ctx.reducedMotion ? 0.2 : topRow ? 0.3 : 0.75;
-  const size = 0.5;
-  const landK = 0.5;
-  const st = { k: 0 };
-  let start: FxPoint | null = null;
-  let land: FxPoint | null = null;
-  ctx.timeline.tween(t0, dur, (k) => {
-    st.k = k;
-  }, linear);
-  kit.at(ctx, t0, () => {
-    const top = ctx.pointOf(king, 'top');
-    const s0: FxPoint = { bx: top.bx, by: top.by, h: top.h - 0.05 };
-    const l0: FxPoint = { bx: s0.bx + side * reach, by: s0.by + down * 0.45, h: FEET_H };
-    start = s0;
-    land = l0;
-    const groundH = FEET_H + size * 0.45;
-    const where = (): FxPoint => {
-      const k = st.k;
-      const f = Math.min(1, k / landK);
-      let h = s0.h + (groundH - s0.h) * f + 4 * peak * f * (1 - f);
-      // Botecito al tocar el suelo.
-      if (k > landK && k < landK + 0.14) h += 0.1 * Math.sin((Math.PI * (k - landK)) / 0.14);
-      const roll = k > landK ? outCubic(Math.min(1, (k - landK) / 0.3)) : 0;
-      // El texto flotante sube solo 0,5 + 0,45·outCubic(p) casillas: se descuenta.
-      return {
-        bx: s0.bx + (l0.bx - s0.bx) * f + side * 0.15 * roll,
-        by: s0.by + (l0.by - s0.by) * f,
-        h: h - 0.5 - 0.45 * outCubic(k),
-      };
-    };
-    ctx.fx.floatText(where, '♚', { color: t.epic, size, duration: dur });
-    ctx.fx.sparkle({ ...s0 }, t.epic, kit.count(ctx, 10));
-    ctx.sfx('whoosh', king.square ?? undefined, 0.6);
-  });
-  kit.at(ctx, t0 + dur * landK, () => {
-    if (!start || !land) return;
-    ctx.fx.shockwave(land, { color: t.epic, radius: 0.4, duration: 380 });
-    ctx.fx.dust(land, foe.bodyDark, kit.count(ctx, 5));
-    ctx.sfx('impact-light', king.square ?? undefined, 0.5);
-  });
-}
-
 /** Fila de pantalla (0 = arriba) en la que está una entidad. */
 function boardRowFromTop(ctx: ChoreoContext, e: Entity): number {
   const rank = Math.floor(e.by);
@@ -232,7 +172,7 @@ function boardRowFromTop(ctx: ChoreoContext, e: Entity): number {
 
 /**
  * ¿Es este el primer mate de la jugada? Si llegan dos (p. ej. uno específico y el genérico), solo el
- * primero hace la caída del rey y la cámara lenta: una sola corona, un solo derrumbe.
+ * primero hace la caída del rey y la cámara lenta: un solo derrumbe.
  */
 function ownsFinale(ctx: ChoreoContext): boolean {
   const first = ctx.tactics.find((e) => TACTIC_INFO[e.id].category === 'mate');
@@ -248,19 +188,20 @@ function kingFalls(ctx: ChoreoContext, t0: number): void {
   const win = kit.sideOf(ctx);
   const lose = kit.foeOf(ctx);
   const end = kit.deadline(ctx);
-  if (king) {
-    crownFlight(ctx, king, t0);
+  if (king && !ctx.record.isCheckmate) {
+    // (Solo en páginas de prueba: un evento de mate sin jaque mate real. El rey no cae: se lamenta.)
+    kit.sadden(ctx, king, { at: t0, ms: end - t0 - 160 });
+  } else if (king) {
+    // El rey se desploma con su propio clip 'die' (dobla las rodillas en dos golpes y se le cae la
+    // corona, que rueda por el suelo). Sin forzarle la duración y sin desvanecerlo: se queda tumbado
+    // (el director lo deja así al cerrar la jugada). Sus eventos 'land'/'step' ponen sacudida y golpe.
     kit.at(ctx, t0, () => {
       king.puppet.flash(0.9, 220);
-      if (!ctx.reducedMotion) {
-        king.puppet.squash(0.35);
-        king.puppet.kick(220);
-      }
+      king.puppet.play('die', { blend: 60 });
+      if (!ctx.reducedMotion) king.puppet.kick(220);
+      ctx.fx.sparkle(ctx.pointOf(king, 'top'), t.epic, kit.count(ctx, 10));
+      ctx.sfx('die-k', king.square ?? undefined, 0.9);
     });
-    kit.react(ctx, king, 'hit', { at: t0, ms: 260, blend: 40 });
-    kit.sadden(ctx, king, { at: t0 + 260, ms: end - (t0 + 260) - 120 });
-    // Se hunde: se encoge un poco y, al final, recupera su tamaño.
-    if (!ctx.reducedMotion) swell(ctx, [king], 'scale', 0.8, t0 + 200, end - (t0 + 200), 0.25, 0.15);
   }
   const except = king ? [king] : [];
   kit.reactSide(ctx, lose, 'sad', { near: ksq, max: 5, except, at: t0 + 140, ms: end - (t0 + 140) - 160 });
@@ -342,7 +283,7 @@ const matePasillo: Recipe = (ctx) => {
       const d = kit.fit(ctx, t0, 980 - i * 70, 0);
       if (d < 150) return;
       kit.at(ctx, t0, () =>
-        ctx.fx.beam({ bx: x, by: fenceBy, h: FEET_H }, { bx: x, by: fenceBy, h: 0.78 }, { color: t.cool, width: 0.07, flicker: 0, duration: d }),
+        ctx.fx.line({ bx: x, by: fenceBy, h: FEET_H }, { bx: x, by: fenceBy, h: 0.78 }, { color: t.cool, width: 0.07, duration: d }),
       );
     });
     // Los peones del muro forcejean: no pueden apartarse.
@@ -464,13 +405,14 @@ const mateBeso: Recipe = (ctx) => {
     [0.22, 0.3, 0.4].forEach((size, i) => {
       const t0 = a + 60 + i * 150;
       const d = kit.fit(ctx, t0, 1000, 0);
-      if (d > 200) kit.at(ctx, t0, () => ctx.fx.floatText({ ...mid(-0.2 + i * 0.12), bx: mid(0).bx + (i - 1) * 0.12 }, '♥', { color: t.side, size, duration: d }));
+      // Corazón de neón trazado (no un glifo: en muchos Android saldría como emoji o como un cuadrado).
+      if (d > 200) kit.at(ctx, t0, () => ctx.fx.shape({ ...mid(0.3 + i * 0.12), bx: mid(0).bx + (i - 1) * 0.12 }, 'heart', { color: t.side, size: size * 0.9, rise: 0.45, tilt: (i - 1) * 0.18, duration: d }));
     });
     kit.at(ctx, a + 60, () => ctx.fx.sparkle(mid(0.4), t.side, kit.count(ctx, 8)));
     kit.pulse(ctx, ksq, { at: a + 220, color: t.side, radius: 0.7, flash: 0.6 });
-    // Y el rey se funde.
+    // Y el rey se funde un instante (vuelve a verse entero antes de caer).
     const king = ctx.entityAt(ksq);
-    if (king) swell(ctx, [king], 'alpha', 0.4, a + 300, 1300, 0.35, 0.25);
+    if (king) swell(ctx, [king], 'alpha', 0.45, a + 200, FINALE_AT - 260, 0.35, 0.35);
   }
   kit.cheer(ctx, actor, { at: a + 140, ms: 480 });
   announceMate(ctx, 'La dama, pegada y protegida');

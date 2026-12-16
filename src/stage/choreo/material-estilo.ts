@@ -187,7 +187,7 @@ const ganarCalidad: Recipe = (ctx) => {
       // sostiene y de cada brazo cuelga su platillo con una cadenita (los rayos dejarían un borrón de brillos).
       ctx.fx.chain([above(ctx, actor, 'top', 0.05), hub], { color: t.side, duration: ms, density: 7 });
       for (const [sign, color] of [[1, t.epic], [-1, t.side]] as const) {
-        ctx.fx.beam(hub, tip(sign), { color, width: 0.05, flicker: 0, duration: ms });
+        ctx.fx.line(hub, tip(sign), { color, width: 0.05, duration: ms });
         ctx.fx.chain([tip(sign), tip(sign, PAN)], { color, duration: ms, density: 9 });
       }
     });
@@ -294,7 +294,7 @@ const piezaAtrapada: Recipe = (ctx) => {
     const half = (): number => 0.85 - 0.45 * close.k;
     const bar = (f: number, h: 'low' | 'high') => (): FxPoint => ({ bx: c.bx + f * half(), by: c.by, h: h === 'low' ? FEET_H + 0.02 : top().h });
     kit.at(ctx, start, () => {
-      for (const f of [-1, -1 / 3, 1 / 3, 1]) ctx.fx.beam(bar(f, 'low'), bar(f, 'high'), { color: t.side, width: 0.04, flicker: 0.1, duration: ms });
+      for (const f of [-1, -1 / 3, 1 / 3, 1]) ctx.fx.line(bar(f, 'low'), bar(f, 'high'), { color: t.side, width: 0.04, duration: ms });
     });
     const shut = start + Math.min(320, ms * 0.5);
     kit.at(ctx, shut, () => {
@@ -407,7 +407,7 @@ const molino: Recipe = (ctx) => {
       return { bx: h.bx + Math.cos(ang) * L, by: h.by, h: h.h + Math.sin(ang) * L };
     };
     kit.at(ctx, start, () => {
-      for (let n = 0; n < 4; n++) ctx.fx.beam(hub, blade(n), { color: n % 2 === 0 ? t.epic : t.side, width: 0.07, flicker: 0.05, duration: ms });
+      for (let n = 0; n < 4; n++) ctx.fx.line(hub, blade(n), { color: n % 2 === 0 ? t.epic : t.side, width: 0.07, duration: ms });
       ctx.fx.shockwave(kit.ground(arm), { color: t.epic, radius: 0.8, duration: 420 });
     });
   }

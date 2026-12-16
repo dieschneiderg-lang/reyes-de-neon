@@ -9,7 +9,7 @@ import { outBack, outCubic } from '../time/easing';
 import { clamp, TAU } from '../util/math';
 import { WHITE } from '../util/color';
 import type { GlowAtlas } from './glow';
-import { resolveTarget, type Effect, type FxLayer, type FxPoint } from './layer';
+import { resolveTarget, type Effect, type FxLayer, type FxPoint, type NeonShape } from './layer';
 import { PKind, type Particles } from './particles';
 
 const pA: Point = { x: 0, y: 0 };
@@ -79,6 +79,73 @@ export function drawParticles(ctx: CanvasRenderingContext2D, ps: Particles, view
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+}
+
+// ── Formas de neón (Path2D en un cuadro de −1…1, alto total 2; y hacia abajo) ──────────────────
+
+let shapes: Record<NeonShape, Path2D> | null = null;
+/** Se construyen la primera vez que se dibujan (Path2D no existe en los tests sin DOM). */
+function shapePaths(): Record<NeonShape, Path2D> {
+  if (shapes) return shapes;
+  const crown = new Path2D();
+  crown.moveTo(-0.85, 0.6);
+  crown.lineTo(-0.9, -0.35);
+  crown.lineTo(-0.45, 0.1);
+  crown.lineTo(0, -0.7);
+  crown.lineTo(0.45, 0.1);
+  crown.lineTo(0.9, -0.35);
+  crown.lineTo(0.85, 0.6);
+  crown.closePath();
+  crown.moveTo(-0.8, 0.85);
+  crown.lineTo(0.8, 0.85);
+  const heart = new Path2D();
+  heart.moveTo(0, 0.85);
+  heart.bezierCurveTo(-0.55, 0.45, -1.05, 0.05, -0.9, -0.4);
+  heart.bezierCurveTo(-0.75, -0.9, -0.15, -0.95, 0, -0.45);
+  heart.bezierCurveTo(0.15, -0.95, 0.75, -0.9, 0.9, -0.4);
+  heart.bezierCurveTo(1.05, 0.05, 0.55, 0.45, 0, 0.85);
+  heart.closePath();
+  const lock = new Path2D();
+  // Cuerpo.
+  lock.moveTo(-0.7, -0.1);
+  lock.lineTo(0.7, -0.1);
+  lock.lineTo(0.7, 0.9);
+  lock.lineTo(-0.7, 0.9);
+  lock.closePath();
+  // Arco (el grillete).
+  lock.moveTo(-0.42, -0.1);
+  lock.lineTo(-0.42, -0.45);
+  lock.arc(0, -0.45, 0.42, Math.PI, 0);
+  lock.lineTo(0.42, -0.1);
+  // Ojo de la cerradura.
+  lock.moveTo(0.13, 0.3);
+  lock.arc(0, 0.3, 0.13, 0, TAU);
+  lock.moveTo(0, 0.43);
+  lock.lineTo(0, 0.65);
+  shapes = { crown, heart, lock };
+  return shapes;
+}
+
+/** Trazo de neón apilado (halo ancho y tenue, cuerpo de color y alma blanca), sin shadowBlur. */
+function neonStroke(ctx: CanvasRenderingContext2D, stroke: () => void, color: string, w: number, a: number, px = 1): void {
+  // `px`: cuánto mide 1 px de pantalla en las unidades del contexto (si está escalado).
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+  for (const [k, al] of [
+    [3, 0.14],
+    [1.7, 0.32],
+    [1, 0.95],
+  ] as const) {
+    ctx.globalAlpha = al * a;
+    ctx.lineWidth = Math.max(px, w * k);
+    stroke();
+  }
+  ctx.strokeStyle = WHITE;
+  ctx.globalAlpha = 0.85 * a;
+  ctx.lineWidth = Math.max(0.75 * px, w * 0.35);
+  stroke();
 }
 
 /** Fundido de entrada (primer 12 %) y salida (último `out`). */
@@ -265,23 +332,83 @@ function drawEffect(ctx: CanvasRenderingContext2D, e: Effect, p: number, view: B
       ctx.drawImage(atlas.get(e.color, 'ring'), pA.x - g, pA.y - g * 0.5, g * 2, g);
       return;
     }
+    case 'line': {
+      view.toCss(resolveTarget(e.from, fA).bx, fA.by, fA.h, pA);
+      view.toCss(resolveTarget(e.to, fB).bx, fB.by, fB.h, pB);
+      const a = envelope(p, 0.35);
+      neonStroke(
+        ctx,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(pA.x, pA.y);
+          ctx.lineTo(pB.x, pB.y);
+          ctx.stroke();
+        },
+        e.color,
+        e.width * sq,
+        a,
+      );
+      return;
+    }
+    case 'shape': {
+      view.toCss(resolveTarget(e.at, fA).bx, fA.by, fA.h, pA);
+      const pop = p < 0.2 ? outBack(p / 0.2) : 1;
+      const s = (e.size * sq * pop) / 2;
+      if (s < 0.5) return;
+      const a = envelope(p, 0.3);
+      const path = shapePaths()[e.shape];
+      // Dentro del lienzo (arriba del todo se baja lo justo).
+      const y = clamp(pA.y - e.rise * sq * outCubic(p), e.size * sq * 0.55 + 2, view.height - e.size * sq * 0.55 - 2);
+      ctx.save();
+      ctx.translate(pA.x, y);
+      ctx.rotate(e.tilt);
+      ctx.scale(s, s);
+      // Grosor en px de pantalla aunque el contexto esté escalado.
+      const w = Math.max(1.2, sq * 0.045) / s;
+      if (e.fill) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.22 * a;
+        ctx.fillStyle = e.color;
+        ctx.fill(path);
+      }
+      neonStroke(ctx, () => ctx.stroke(path), e.color, w, a, 1 / s);
+      ctx.restore();
+      return;
+    }
     case 'text': {
       view.toCss(resolveTarget(e.at, fA).bx, fA.by, fA.h, pA);
       const pop = p < 0.2 ? outBack(p / 0.2) : 1;
       const size = e.size * sq * pop;
       if (size < 1) return;
-      const y = pA.y - sq * 0.5 - sq * 0.45 * outCubic(p);
+      // Siempre dentro del lienzo: arriba del todo (fila superior de la pantalla) no cabe sobre la
+      // cabeza; entonces va por debajo (e.below) o, si no lo hay, se baja lo justo.
+      const full = e.size * sq;
+      const margin = full * 0.65 + 3;
+      let y = pA.y - sq * 0.5 - sq * 0.45 * outCubic(p);
+      const topY = pA.y - sq * 0.95;
+      if (topY < margin) {
+        if (e.below) {
+          view.toCss(resolveTarget(e.below, fB).bx, fB.by, fB.h, pB);
+          pA.x = pB.x;
+          y = pB.y + full * 0.7 - sq * 0.12 * outCubic(p);
+        }
+        y = Math.max(y, margin);
+      }
+      y = Math.min(y, view.height - margin);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = p > 0.6 ? (1 - p) / 0.4 : 1;
       ctx.font = `${size.toFixed(1)}px 'Russo One', system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
+      // Y a lo ancho, que no se corte por los lados.
+      const half = ctx.measureText(e.text).width / 2 + size * 0.15;
+      const x = view.width > 2 * half ? clamp(pA.x, half, view.width - half) : view.width / 2;
       ctx.strokeStyle = theme.sides.b.outline;
       ctx.lineWidth = size * 0.22;
-      ctx.strokeText(e.text, pA.x, y);
+      ctx.strokeText(e.text, x, y);
       ctx.fillStyle = e.color;
-      ctx.fillText(e.text, pA.x, y);
+      ctx.fillText(e.text, x, y);
       return;
     }
   }

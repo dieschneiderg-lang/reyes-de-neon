@@ -81,6 +81,14 @@ export const CASES: Record<TacticId, TacticCase> = {
 /** Casos extra con VARIAS tácticas a la vez (para la política de cartel). */
 export const COMBOS: Record<string, TacticCase> = {
   opera: { moves: upTo(OPERA, 'Qb8+'), note: 'Ópera 16.Qb8+: sacrificio de dama, desviación y jaque' },
+  // Pedidos por los agentes de cada grupo (dos tácticas del grupo en la misma jugada).
+  'clavada-bateria': { fen: '2k5/r7/np3P2/p1bQ1b2/P4Q2/4P3/1p5P/2B1R1K1 w - - 0 36', moves: ['Qfc4'], note: 'Qfc4: clavada absoluta + batería' },
+  'descubierto-doble': { fen: 'rnb1k1nr/p5p1/4p3/1pbp1p1p/7P/1P1P4/3BPPP1/qN1QKBNR w Kkq - 0 12', moves: ['Nc3'], note: 'Nc3: ataque descubierto + ataque doble' },
+  'enroque-jaque': { fen: '5k2/8/8/8/8/8/8/4K2R w K - 0 1', moves: ['O-O'], note: 'O-O+: enroque con jaque de la torre' },
+  'subpromo-jaque': { fen: '4k3/8/8/8/8/8/1p6/4K3 b - - 0 1', moves: ['b1=R'], note: 'b1=R+: subpromoción con jaque' },
+  // (Mate + sacrificio de dama en una misma jugada no puede darse: tras un mate nadie acepta el
+  // sacrificio. El combo de mates es mate del pasillo + coronación.)
+  'mate-coronacion': { fen: '6k1/P4ppp/8/8/8/8/8/6K1 w - - 0 1', moves: ['a8=Q#'], note: 'a8=Q#: mate del pasillo al coronar' },
 };
 
 export interface ResolvedCase {

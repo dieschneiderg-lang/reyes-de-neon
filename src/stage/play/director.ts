@@ -20,7 +20,8 @@ import { boardToScreenX, squareCenter } from '../board/geometry';
 import { FEET_H, RIG_TO_SQ } from '../board/view';
 import type { Camera } from '../fx/camera';
 import { CHEST_H, type FxLayer, type FxPoint } from '../fx/layer';
-import { clipOf } from '../rig/compile';
+import { clipOf, compileRig } from '../rig/compile';
+import { rigFor } from '../characters';
 import { eventTime } from '../rig/clip';
 import { inOutCubic, inOutQuad, inOutSine, linear, outQuart, type Easing } from '../time/easing';
 import { Timeline, type Scheduler, type TimelineHandle } from '../time/timeline';
@@ -154,9 +155,11 @@ export class MoveDirector {
 
     for (const t of sorted) hook(t, 'during');
     for (const t of sorted) hook(t, 'after');
+    // El cierre espera también a que el rey termine de encajar el jaque (si no, al saltar se quedaría a medias).
+    if (local.settle > 0) tl.at(lead + local.settle, () => undefined);
 
     // Cierre: siempre lo último (mismo instante final que todo lo demás → va detrás por orden de inserción).
-    tl.at(tl.duration, (skipped) => this.finalize(record, target, mover, rook, skipped));
+    tl.at(tl.duration, (skipped) => this.finalize(record, target, mover, skipped));
 
     const handle = this.deps.scheduler.play(tl, this.reducedMotion ? 1.6 : 1);
     this.current = handle;
@@ -168,11 +171,13 @@ export class MoveDirector {
   // ── Jugada base ─────────────────────────────────────────────────────────────
 
   /** Monta la jugada base en `tl` (empieza en 0). Devuelve los instantes de impacto y llegada. */
-  private buildBase(tl: Timeline, rec: MoveRecord, mover: Entity, victim: Entity | null, rook: Entity | null): { impact: number; arrive: number } {
+  private buildBase(tl: Timeline, rec: MoveRecord, mover: Entity, victim: Entity | null, rook: Entity | null): { impact: number; arrive: number; settle: number } {
     const to = squareCenter(rec.to);
     const info = CHARACTERS[visualPiece(mover)];
     let arrive: number;
     let impact: number;
+    /** Hasta cuándo dura lo que la jugada base deja en marcha (el rey encajando el jaque). */
+    let settle = 0;
 
     if (rec.castle && rook && rec.rookMove) {
       tl.at(0, () => this.sfx('castle', rec.to));
@@ -207,6 +212,8 @@ export class MoveDirector {
         this.sfx('promote', rec.to, 1);
       });
       tl.at(arrive + 420, () => undefined);
+      // El cierre espera a que el recién coronado termine su aparición.
+      settle = Math.max(settle, arrive + clipOf(compileRig(rigFor(promo)), 'spawn').duration + 40);
     }
 
     if (rec.isCheck || rec.isCheckmate) {
@@ -219,8 +226,13 @@ export class MoveDirector {
         if (rec.isCheckmate) this.deps.camera.shake(0.35);
         this.focusOn({ bx: king.bx, by: king.by }, 2000);
       });
+      // La jugada dura hasta que el rey termina de encajar el jaque: así, si se salta (el rival ya
+      // movió), el cierre lo devuelve a su reposo en vez de dejarlo a medio golpe.
+      // (Fuera de la jugada base, para no mover ctx.times.end de las coreografías.)
+      const king = this.findKing(rec.color === 'w' ? 'b' : 'w');
+      if (king) settle = Math.max(settle, arrive + 20 + (rec.isCheckmate ? 900 : clipOf(king.puppet.rig, 'hit').duration) + 40);
     }
-    return { impact, arrive };
+    return { impact, arrive, settle };
   }
 
   /** Cuerpo a cuerpo: se acerca, ataca, la víctima muere y el atacante ocupa la casilla. */
@@ -402,7 +414,7 @@ export class MoveDirector {
     return t0 + dur;
   }
 
-  private finalize(rec: MoveRecord, target: ReturnType<typeof parseFenPlacement>, mover: Entity, rook: Entity | null, skipped: boolean): void {
+  private finalize(rec: MoveRecord, target: ReturnType<typeof parseFenPlacement>, mover: Entity, skipped: boolean): void {
     const { world } = this.deps;
     world.sweepDying();
     for (const e of world.entities) {
@@ -411,12 +423,61 @@ export class MoveDirector {
       e.puppet.setMotion(0, 0);
     }
     if (rec.promotion) world.retype(mover, rec.promotion, true);
-    if (skipped) {
-      mover.puppet.toBase(0);
-      rook?.puppet.toBase(0);
+    // Todos a su clip de fondo. Al saltar, al momento (nadie se queda en 'hit', 'scared', 'cheer'…);
+    // al terminar sin saltar, solo los que siguen en un clip en bucle o fijo en su último fotograma
+    // (los clips sueltos ya vuelven solos al acabar). La excepción es el rey que recibe mate: se queda
+    // tumbado (su 'die' termina en pose fija), y si se saltó la caída, se le deja ya en el suelo.
+    const mated = rec.isCheckmate ? this.findKing(rec.color === 'w' ? 'b' : 'w') : undefined;
+    for (const e of world.entities) {
+      if (e.dragged) continue;
+      const p = e.puppet;
+      if (e === mated) {
+        if (p.clipName !== 'die') {
+          p.play('die', { blend: skipped ? 0 : 120, startAt: skipped ? 1 : 0 });
+          this.sfx('die-k', e.square ?? undefined, 0.9);
+        }
+        continue;
+      }
+      if (skipped) p.toBase(0);
+      else if (!p.inBase && (p.loop || p.hold)) p.toBase(160);
     }
     const issues = world.reconcile(target);
     if (issues.length > 0) console.warn(`[stage] tras ${rec.san} la arena no coincidía con fenAfter; corregido:`, issues);
+  }
+
+  // ── Eventos de clip (los reenvía la Stage desde world.onEvent) ─────────────────
+
+  /**
+   * Detalles enganchados a los eventos de los clips de cada personaje (además del polvo genérico de
+   * 'step'/'land' que pone la Stage): fogonazo y humo del cañón de Bastión, polvo de la embestida de
+   * Galope y el golpe del rey al desplomarse en el mate. Mudo mientras se salta.
+   */
+  clipEvent(e: Entity, name: string): void {
+    if (this.skipping || this.deps.fx.muted || e.alpha < 0.3) return;
+    const { fx, camera } = this.deps;
+    const piece = visualPiece(e);
+    const clip = e.puppet.clipName;
+    const pal = this.side(e.color);
+    if (piece === 'r' && name === 'fire') {
+      // Fogonazo en la boca del cañón y una bocanada de humo que sube (ataque y salva de 'cheer').
+      const muzzle = this.pointOf(e, 'weapon');
+      fx.sparkle(muzzle, this.theme.fx.lastMove, clip === 'cheer' ? 6 : 9, { speed: [0.6, 2], life: [120, 240] });
+      fx.sparks(muzzle, pal.accent, clip === 'cheer' ? 5 : 8, { speed: [1.2, 3] });
+      fx.dust(muzzle, pal.bodyDark, clip === 'cheer' ? 4 : 6, { speed: [0.2, 0.7], life: [420, 700], gravity: -0.5 });
+    } else if (piece === 'n' && name === 'step' && clip === 'attack') {
+      // La embestida de Galope: patada al suelo que levanta polvo.
+      fx.dust({ bx: e.bx, by: e.by, h: FEET_H }, pal.bodyDark, 8, { speed: [0.6, 1.7] });
+    } else if (piece === 'k' && clip === 'die') {
+      if (name === 'land') {
+        // El rey da contra el suelo: sacudida y golpe seco.
+        camera.shake(0.32);
+        fx.shockwave({ bx: e.bx, by: e.by, h: FEET_H }, { color: pal.bodyDark, radius: 0.8, duration: 420 });
+        this.sfx('impact-heavy', e.square ?? undefined, 0.7);
+      } else if (name === 'step') {
+        // Rodillas y corona al tocar el suelo.
+        this.sfx('impact-light', e.square ?? undefined, 0.35);
+      }
+    }
   }
 
   // ── Ayudas ──────────────────────────────────────────────────────────────────

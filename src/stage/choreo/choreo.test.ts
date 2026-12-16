@@ -155,6 +155,56 @@ describe('política de cartel y sonido', () => {
     expect(s.stats().texts).toBeLessThanOrEqual(2);
   });
 
+  it('el máximo de 2 etiquetas se cumple siempre, también en combos de tácticas que ponen etiqueta («+3», «CAMBIO»…)', () => {
+    const rec = RECORDS[NXF7];
+    const pool: TacticId[] = ['pieza-colgada', 'ganar-calidad', 'cambio', 'sacrificio', 'eliminar-defensor', 'rayos-x', 'fianchetto', 'bateria'];
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        for (let k = j + 1; k < pool.length; k++) {
+          const s = setup();
+          const labels: string[] = [];
+          const float = s.fx.floatText.bind(s.fx);
+          s.fx.floatText = (at, text, o = {}) => {
+            if (o.label) labels.push(text);
+            return float(at, text, o);
+          };
+          void s.director.play(rec, [eventFor(pool[i], rec), eventFor(pool[j], rec), eventFor(pool[k], rec)]);
+          s.run();
+          expect(labels.length, `${pool[i]} + ${pool[j]} + ${pool[k]}: ${labels.join(' | ')}`).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it('los textos del lienzo son solo letras, cifras y signos básicos (nada de glifos ♚ ♥ que Android pinta como emoji o cuadrado)', () => {
+    const rec = RECORDS[NXF7];
+    for (const id of TACTIC_IDS) {
+      const s = setup();
+      const texts: string[] = [];
+      const float = s.fx.floatText.bind(s.fx);
+      s.fx.floatText = (at, text, o) => {
+        texts.push(text);
+        return float(at, text, o);
+      };
+      void s.director.play(rec, [eventFor(id, rec)]);
+      s.run();
+      for (const t of texts) expect(t, `${id}: «${t}»`).toMatch(/^[\p{L}\p{N} +\-−×=¡!¿?.,:%]+$/u);
+    }
+  });
+
+  it('el cartel lleva las casillas de los protagonistas para no taparlos', () => {
+    const rec = RECORDS[NXF7];
+    const s = setup();
+    const avoid: string[][] = [];
+    s.fx.onBanner = (_t, o) => void avoid.push([...(o.avoid ?? [])]);
+    const ev = eventFor('tenedor', rec);
+    void s.director.play(rec, [ev]);
+    s.run();
+    expect(avoid).toHaveLength(1);
+    expect(avoid[0]).toContain(rec.to);
+    for (const t of ev.targets) if (s.world.at(t)) expect(avoid[0]).toContain(t);
+  });
+
   it('intensidad 1–2: sin cartel grande, como mucho una etiqueta', () => {
     const rec = RECORDS[NXF7];
     const s = setup();

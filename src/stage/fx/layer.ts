@@ -101,8 +101,40 @@ export interface TextFx extends FxBase {
   color: string;
   /** Alto de letra en casillas. */
   size: number;
+  /**
+   * Dónde ponerlo si encima de `at` no cabe dentro del lienzo (fila superior de la pantalla): un
+   * punto por DEBAJO (p. ej. los pies del personaje). Sin él, solo se baja lo justo para que quepa.
+   */
+  below?: FxTarget;
+  /** Es una etiqueta de táctica (kit.label): la cuentan las páginas de prueba para la política. */
+  label?: boolean;
 }
-export type Effect = BeamFx | ChainFx | ReticleFx | ScanFx | ShockFx | TextFx;
+/** Trazo fino de neón entre dos puntos, SIN los destellos de los extremos del rayo (figuras compuestas). */
+export interface LineFx extends FxBase {
+  kind: 'line';
+  from: FxTarget;
+  to: FxTarget;
+  color: string;
+  /** Grosor en casillas. */
+  width: number;
+}
+/** Formas de neón dibujadas por trazado (nada de glifos de texto: en Android saldrían como emoji o cuadrados). */
+export type NeonShape = 'crown' | 'heart' | 'lock';
+export interface ShapeFx extends FxBase {
+  kind: 'shape';
+  at: FxTarget;
+  shape: NeonShape;
+  color: string;
+  /** Alto de la forma en casillas. */
+  size: number;
+  /** Casillas que sube mientras dura (como el texto flotante). */
+  rise: number;
+  /** Inclinación en radianes. */
+  tilt: number;
+  /** ¿Relleno translúcido además del contorno? */
+  fill: boolean;
+}
+export type Effect = BeamFx | ChainFx | ReticleFx | ScanFx | ShockFx | TextFx | LineFx | ShapeFx;
 
 export type BannerTone = 'gold' | 'cyan' | 'magenta' | 'red' | 'lime' | 'violet';
 export interface BannerOptions {
@@ -112,6 +144,12 @@ export interface BannerOptions {
   sub?: string;
   /** ms que se queda en pantalla (sin contar entrada y salida). Por defecto 900. */
   duration?: number;
+  /**
+   * Casillas de los protagonistas (quien ejecuta, objetivos…): el cartel se coloca donde no los
+   * tape (sobre la banda de decorado de arriba si cabe; si no, en la franja del tablero más alejada).
+   * Sin ellas, sobre la banda de arriba o, si no cabe, centrado.
+   */
+  avoid?: readonly Square[];
 }
 
 interface Common {
@@ -237,14 +275,50 @@ export class FxLayer {
   }
 
   /** Texto pequeño que sube y se desvanece sobre un punto («+3»). */
-  floatText(at: FxTarget, text: string, o: Common & { size?: number } = {}): TextFx {
+  floatText(at: FxTarget, text: string, o: Common & { size?: number; below?: FxTarget; label?: boolean } = {}): TextFx {
     return this.add({
       kind: 'text',
       at,
       text,
       color: o.color ?? this.theme.fx.lastMove,
       size: o.size ?? 0.34,
+      below: o.below,
+      label: o.label,
       duration: o.duration ?? 900,
+      delay: o.delay ?? 0,
+      age: 0,
+    });
+  }
+
+  /**
+   * Trazo fino de neón (sin los destellos de los extremos del rayo): para figuras hechas de varios
+   * trazos (balanza, aspas, verjas, símbolos) que con `beam` quedarían emborronadas.
+   */
+  line(from: FxTarget, to: FxTarget, o: Common & { width?: number } = {}): LineFx {
+    return this.add({
+      kind: 'line',
+      from,
+      to,
+      color: o.color ?? this.theme.fx.hint,
+      width: o.width ?? 0.05,
+      duration: o.duration ?? 400,
+      delay: o.delay ?? 0,
+      age: 0,
+    });
+  }
+
+  /** Forma de neón (corona, corazón, candado) centrada en un punto; aparece con un pequeño rebote. */
+  shape(at: FxTarget, shape: NeonShape, o: Common & { size?: number; rise?: number; tilt?: number; fill?: boolean } = {}): ShapeFx {
+    return this.add({
+      kind: 'shape',
+      at,
+      shape,
+      color: o.color ?? this.theme.fx.lastMove,
+      size: o.size ?? 0.4,
+      rise: o.rise ?? 0,
+      tilt: o.tilt ?? 0,
+      fill: o.fill ?? true,
+      duration: o.duration ?? 800,
       delay: o.delay ?? 0,
       age: 0,
     });

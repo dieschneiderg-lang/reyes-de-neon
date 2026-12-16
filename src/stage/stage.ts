@@ -16,7 +16,7 @@ import { SILENT_AUDIO, type AudioPort } from '../shared/sfx';
 import type { TacticEvent } from '../shared/tactics';
 import { BOARD_THEMES, type BoardTheme } from '../shared/themes';
 import type { Color, MoveRecord, PieceType, Position, Square } from '../shared/types';
-import { BannerOverlay } from './banner';
+import { BannerOverlay, bannerCenterY } from './banner';
 import { parseFenPlacement } from './board/fen';
 import { squareCenter } from './board/geometry';
 import { arenaBackground, paintBoard, paintHighlights, type HighlightState } from './board/paint';
@@ -186,7 +186,8 @@ export class Stage {
     this.director = new MoveDirector({ world: this.world, fx: this.fxLayer, camera: this.camera, scheduler: this.scheduler });
     // El audio de las opciones también le llega al director (antes solo lo hacía setAudio()).
     this.director.audio = this.audio;
-    this.fxLayer.onBanner = (text, o) => this.banner.show(text, o);
+    // El cartel, donde no tape a los protagonistas de la táctica (ver bannerCenterY).
+    this.fxLayer.onBanner = (text, o) => this.banner.show(text, o, (h) => bannerCenterY(this.view, h, o.avoid ?? []));
     // Eventos de clip → detalles: polvo al pisar o aterrizar, chispas al reventar.
     this.world.onEvent = (e, name) => {
       if (this.frozen || e.alpha < 0.3) return;
@@ -194,6 +195,8 @@ export class Stage {
       const side = this.theme.sides[e.color];
       if (name === 'step' || name === 'land') this.fxLayer.dust(at, side.bodyDark, name === 'land' ? 6 : 3);
       else if (name === 'pop') this.fxLayer.sparkle({ bx: e.bx, by: e.by, h: FEET_H + 0.4 }, side.accent, 8);
+      // Los detalles propios de cada personaje (fogonazo, embestida, caída del rey), en el director.
+      this.director.clipEvent(e, name);
     };
     this.input = new InteractionController({
       squareAt: (x, y) => this.view.squareAt(x, y),

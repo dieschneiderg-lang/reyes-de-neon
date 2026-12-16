@@ -60,7 +60,14 @@ interface PolyOptions {
 
 /** Polilínea de rayos (un rayo por tramo). Usa el retraso propio del efecto: no añade llamadas a la línea de tiempo. */
 function poly(ctx: ChoreoContext, pts: readonly FxTarget[], o: PolyOptions): void {
+  const flicker = ctx.reducedMotion ? 0 : (o.flicker ?? 0.15);
   for (let i = 0; i < pts.length - 1; i++) {
+    // Figuras quietas: trazo fino sin los destellos de los extremos (con rayos, cada unión de
+    // tramos dejaba una bola de brillo). Si parpadea, sigue siendo un rayo.
+    if (flicker <= 0.1) {
+      ctx.fx.line(pts[i], pts[i + 1], { color: o.color, width: o.width, duration: o.duration, delay: i * (o.stagger ?? 0) });
+      continue;
+    }
     ctx.fx.beam(pts[i], pts[i + 1], {
       color: o.color,
       width: o.width,
@@ -101,19 +108,6 @@ function heartbeat(ctx: ChoreoContext, sq: Square | undefined, at: number, radiu
 /** Casilla del rey objetivo del jaque (targets[0]) o, si no viene, la del rey rival. */
 function targetKing(ctx: ChoreoContext): Square | undefined {
   return ctx.tactic.targets[0] ?? kit.kingOf(ctx, kit.foeOf(ctx))?.square ?? undefined;
-}
-
-/**
- * Dónde poner la etiqueta pequeña de un jaque: sobre el rey; si está en la fila de arriba de la
- * pantalla (ahí no cabe), sobre quien da jaque; y si también lo está, dos casillas por debajo del rey (una
- * etiqueta en casilla vacía flota casi una casilla por encima: así queda justo bajo el rey).
- */
-function labelSquare(ctx: ChoreoContext, king: Square | undefined): Square | undefined {
-  const topRow = ctx.world.orientation === 'w' ? 7 : 0;
-  if (!king || rankOf(king) !== topRow) return king;
-  const actor = ctx.tactic.actor;
-  if (actor && rankOf(actor) !== topRow) return actor;
-  return squareAt(fileOf(king), topRow === 7 ? 5 : 2) ?? king;
 }
 
 /** Origen de los rayos de jaque: el arma de quien da jaque (o la casilla de llegada). */
@@ -317,7 +311,8 @@ const jaque: Choreography = {
     kit.lines(ctx, { style: 'beam', color: t.side, width: 0.045, duration: 230, stagger: 0, at: a });
     heartbeat(ctx, king, a + 30, 0.42, t.danger);
     heartbeat(ctx, king, a + 230, 0.34, t.danger);
-    kit.announce(ctx, { where: labelSquare(ctx, king) });
+    // (Si el rey está en la fila de arriba, kit.label ya la pone por debajo de él.)
+    kit.announce(ctx, { where: king });
   },
 };
 
@@ -354,6 +349,16 @@ const jaqueDescubierto: Choreography = {
     const king = targetKing(ctx);
     const back = ctx.tactic.actor;
     const a = A(ctx);
+    // Enroque con jaque (O-O+): no hay «hueco» que abrir (la torre no estaba detrás del rey), así
+    // que nada de telón: solo el rayo de la torre al rey, cuando ya ha llegado a su casilla.
+    if (ctx.record.castle) {
+      if (back && king) {
+        kit.channel(ctx, back, { at: a, ms: 420 });
+        kit.lines(ctx, { style: 'beam', color: t.main, width: 0.1, at: a + 40, duration: 380 });
+      }
+      kit.announce(ctx);
+      return;
+    }
     // El telón, en la casilla que deja libre la que se aparta.
     const gap = squareCenter(ctx.record.from);
     let open = 0;

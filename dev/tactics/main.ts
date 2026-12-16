@@ -19,6 +19,7 @@
  *   pause(on)                  pausa / reanuda el reloj
  *   sounds                     sonidos pedidos desde el último start()
  *   banners                    carteles mostrados desde el último start()
+ *   labels                     etiquetas pequeñas (kit.label) desde el último start()
  *   result(kind, winner?, banner?)   stage.playResult en la posición actual
  */
 import '@fontsource/russo-one/latin-400.css';
@@ -37,6 +38,7 @@ if (q.get('capture') === '1') document.body.classList.add('capture');
 
 const sounds: SfxId[] = [];
 const banners: string[] = [];
+const labels: string[] = [];
 const audio: AudioPort = { play: (id) => void sounds.push(id), setMood() {} };
 
 let theme = boardTheme(q.get('theme'));
@@ -52,6 +54,13 @@ const showBanner = stage.fx.onBanner;
 stage.fx.onBanner = (text, o) => {
   banners.push(text);
   showBanner?.(text, o);
+};
+
+// Y las etiquetas pequeñas (para comprobar la política: como mucho dos por jugada).
+const floatText = stage.fx.floatText.bind(stage.fx);
+stage.fx.floatText = (at, text, o) => {
+  if (o?.label) labels.push(text);
+  return floatText(at, text, o);
 };
 
 let restoreLayer: (() => void) | null = null;
@@ -89,6 +98,7 @@ const start = (key: string): void => {
   current = key;
   sounds.length = 0;
   banners.length = 0;
+  labels.length = 0;
   stage.setPositionFromFen(r.fenBefore);
   // Sin restos de la reproducción anterior (efectos, partículas, cámara).
   stage.fx.clear();
@@ -212,6 +222,7 @@ Object.assign(window, {
     },
     sounds,
     banners,
+    labels,
     result: (kind: 'win' | 'loss' | 'draw', winner?: Color, banner?: boolean) => stage.playResult(kind, winner, { banner }),
   },
 });

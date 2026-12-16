@@ -10,7 +10,8 @@
  *  · Por jugada, como mucho UN sonido de táctica (TACTIC_CATEGORY_SFX, o 'tactic-epic' en las de
  *    intensidad 5), también de la principal. Si coincide con el que ya pone la jugada base (jaque,
  *    jaque mate), no se repite.
- *  · Como mucho DOS etiquetas pequeñas por jugada (las secundarias y las de intensidad 1–2).
+ *  · Como mucho DOS etiquetas pequeñas por jugada (las secundarias y las de intensidad 1–2), sin
+ *    excepciones: kit.label es la única vía y corta al llegar al máximo.
  *  · Tiempo AÑADIDO a la jugada (preámbulo + cola tras ctx.times.end), según CHOREO_BUDGET:
  *      1–2 → adorno sutil ≤ 350 ms, sin preámbulo ni cartel (como mucho una etiqueta);
  *      3   → ≤ 600 ms;   4 → ≤ 900 ms con golpe de cámara;   5 → espectáculo (≤ 1,4 s);
@@ -418,30 +419,36 @@ export function burst(ctx: ChoreoContext, sq: Square | undefined, o: { at?: numb
 }
 
 /**
- * Etiqueta pequeña flotante sobre una casilla («+3», «CAMBIO»). Respeta el máximo por jugada
- * (MAX_LABELS); devuelve false si no cabía. `force` la pone aunque se haya llegado al máximo.
+ * Etiqueta pequeña flotante sobre una casilla («+3», «CAMBIO»). Como mucho MAX_LABELS por jugada,
+ * sin excepciones (devuelve false si ya no cabía). Si sobre la cabeza no cabe dentro del lienzo
+ * (fila superior de la pantalla), se dibuja por debajo de la pieza (fx/draw.ts).
  */
 export function label(
   ctx: ChoreoContext,
   sq: Square | undefined,
   text: string,
-  o: { at?: number; color?: string; size?: number; force?: boolean; follow?: boolean } = {},
+  o: { at?: number; color?: string; size?: number; follow?: boolean } = {},
 ): boolean {
   if (!sq) return false;
   const st = stateOf(ctx);
-  if (!o.force && st.labels >= MAX_LABELS) return false;
+  if (st.labels >= MAX_LABELS) return false;
   const n = st.labels++;
   const e = o.follow === false ? undefined : ctx.entityAt(sq);
-  // En la fila de arriba de la pantalla no cabe sobre la cabeza: se pone a la altura del pecho.
-  const top = rankOf(sq) === (ctx.world.orientation === 'w' ? 7 : 0);
-  const lift = (top ? -0.55 : 0.12) + n * 0.3;
+  const lift = 0.12 + n * 0.3;
+  const c = squareCenter(sq);
   const where: FxTarget = e
     ? (): FxPoint => {
         const p = ctx.pointOf(e, 'top');
         return { bx: p.bx, by: p.by, h: p.h + lift };
       }
-    : { ...squareCenter(sq), h: 0.9 + lift };
-  at(ctx, (o.at ?? ctx.times.arrive) + n * 120, () => ctx.fx.floatText(where, text, { color: o.color ?? tones(ctx).main, size: o.size ?? 0.26, duration: 900 }));
+    : { ...c, h: 0.9 + lift };
+  // Alternativa por debajo: bajo los pies (la segunda etiqueta, un poco más abajo).
+  const below: FxTarget = e
+    ? (): FxPoint => ({ bx: e.bx, by: e.by, h: FEET_H - 0.08 - n * 0.3 })
+    : { ...c, h: FEET_H - 0.08 - n * 0.3 };
+  at(ctx, (o.at ?? ctx.times.arrive) + n * 120, () =>
+    ctx.fx.floatText(where, text, { color: o.color ?? tones(ctx).main, size: o.size ?? 0.26, duration: 900, below, label: true }),
+  );
   return true;
 }
 
@@ -476,6 +483,21 @@ export interface AnnounceOptions {
   where?: Square;
 }
 
+/** Casillas de los protagonistas de la jugada y de sus tácticas (el cartel no debe taparlas). */
+export function protagonists(ctx: ChoreoContext): Square[] {
+  const out = new Set<Square>([ctx.record.to]);
+  if (ctx.record.capturedSquare) out.add(ctx.record.capturedSquare);
+  if (ctx.record.rookMove) out.add(ctx.record.rookMove.to);
+  for (const ev of ctx.tactics.length ? ctx.tactics : [ctx.tactic]) {
+    if (ev.actor) out.add(ev.actor);
+    if (ev.partner) out.add(ev.partner);
+    for (const s of ev.targets) out.add(s);
+    for (const s of ev.through ?? []) out.add(s);
+  }
+  // Solo las ocupadas (una casilla vacía no tapa a nadie), salvo la de llegada.
+  return [...out].filter((s) => s === ctx.record.to || !!ctx.entityAt(s));
+}
+
 /**
  * Anuncia la táctica según la política: si es la principal y su intensidad lo permite, cartel
  * grande; si no, como mucho una etiqueta pequeña. El sonido de táctica, solo la principal.
@@ -500,7 +522,8 @@ export function announce(ctx: ChoreoContext, o: AnnounceOptions = {}): 'banner' 
     const text = o.text ?? info.banner;
     const tone = o.tone ?? bannerTone(ctx);
     const hold = bannerHold(ctx);
-    at(ctx, t, () => ctx.fx.banner(text, { tone, sub: o.sub, duration: hold }));
+    const avoid = protagonists(ctx);
+    at(ctx, t, () => ctx.fx.banner(text, { tone, sub: o.sub, duration: hold, avoid }));
     return 'banner';
   }
   const where = o.where ?? ctx.tactic.actor ?? ctx.record.to;

@@ -3,7 +3,56 @@
  * Fuente 'Russo One' y colores de tokens.css (var(--…)); solo anima transform y opacity
  * (Web Animations API): entrada con rebote, pausa y salida rápida.
  */
+import type { Square } from '../shared/types';
+import { squareToScreen } from './board/geometry';
+import type { BoardView } from './board/view';
 import type { BannerOptions } from './fx/layer';
+
+/** Lo que asoma una cabeza por encima de su casilla (casillas): los personajes sobresalen ~0,35. */
+const HEAD_SQ = 0.4;
+
+/**
+ * Dónde va el CENTRO vertical del cartel (px CSS del lienzo) para no tapar a los protagonistas:
+ *  1. sobre la banda de decorado de arriba (base rival), si tiene alto para él sin pisar las cabezas
+ *     de la última fila;
+ *  2. si no, en la franja del tablero (arriba o abajo) que menos protagonistas pise y, a igualdad,
+ *     la más alejada de ellos;
+ *  3. si las dos franjas pisan a alguno (protagonistas arriba y abajo), entre las dos filas del
+ *     tablero donde pise a menos (a igualdad, la más alejada).
+ * Lógica pura (con tests).
+ */
+export function bannerCenterY(view: BoardView, height: number, avoid: readonly Square[] = []): number {
+  const sq = view.sq;
+  const h = Math.max(1, height);
+  const half = h / 2;
+  // Espacio vertical que ocupa cada protagonista (su casilla y la cabeza que asoma).
+  const spans = avoid.map((s) => {
+    const top = view.y + squareToScreen(s, view.orientation).row * sq;
+    return [top - HEAD_SQ * sq, top + sq] as const;
+  });
+  const hits = (y: number): number => spans.filter(([a, b]) => y + half > a && y - half < b).length;
+  const gap = (y: number): number => (spans.length === 0 ? Infinity : Math.min(...spans.map(([a, b]) => Math.max(a - (y + half), (y - half) - b))));
+
+  // 1. La banda de arriba: del borde del lienzo (o de la banda) a las cabezas de la fila de arriba.
+  const bandFrom = Math.max(0, view.y - view.bandTop);
+  const bandTo = view.y - HEAD_SQ * sq;
+  if (bandTo - bandFrom >= h * 0.92) {
+    const y = (bandFrom + bandTo) / 2;
+    if (hits(y) === 0) return y;
+  }
+  // 2. Franja superior o inferior del tablero (pegada al borde, sin salirse del lienzo).
+  const top = Math.max(half, Math.max(bandFrom, view.y - HEAD_SQ * sq) + half);
+  const bottom = Math.min(view.height - half, view.y + view.size + Math.min(view.bandBottom, sq * 0.2) - half);
+  const strips = [top, bottom].sort((a, b) => hits(a) - hits(b) || gap(b) - gap(a));
+  if (hits(strips[0]) === 0) return strips[0];
+  // 3. Si los protagonistas están arriba Y abajo, entre dos filas donde no pise a ninguno (o a los menos).
+  let best = strips[0];
+  for (let k = 1; k < 8; k++) {
+    const y = view.y + k * sq;
+    if (hits(y) < hits(best) || (hits(y) === hits(best) && gap(y) > gap(best))) best = y;
+  }
+  return best;
+}
 
 export class BannerOverlay {
   private readonly layer: HTMLDivElement;
@@ -34,7 +83,11 @@ export class BannerOverlay {
     this.layer = layer;
   }
 
-  show(text: string, opts: BannerOptions = {}): void {
+  /**
+   * Muestra el cartel. `place` recibe su alto (px) y devuelve dónde va su CENTRO en vertical (px desde
+   * arriba del contenedor); sin él, centrado.
+   */
+  show(text: string, opts: BannerOptions = {}, place?: (height: number) => number | null): void {
     const tone = opts.tone ?? 'gold';
     const hold = Math.max(200, opts.duration ?? 900);
     this.current?.remove();
@@ -67,14 +120,27 @@ export class BannerOverlay {
       position: 'relative',
       fontFamily: 'var(--font-display)',
       // Los textos largos («¡MATE DE LAS CHARRETERAS!») se encogen para caber en el ancho.
-      fontSize: `clamp(16px, min(11cqw, ${(120 / Math.max(1, [...text].length)).toFixed(2)}cqw), 64px)`,
+      // (≈ 0,7 em por letra en Russo One + el relleno: con 360 px caben 25 letras a 16 px.)
+      fontSize: `clamp(14px, min(10cqw, ${(118 / Math.max(1, [...text].length)).toFixed(2)}cqw), 56px)`,
       lineHeight: '1',
       letterSpacing: '0.02em',
       color: `var(--${tone})`,
       textShadow: `var(--glow-${tone}), 0 3px 0 var(--bg-void)`,
       webkitTextStroke: '1.5px var(--bg-void)',
       whiteSpace: 'nowrap',
-      padding: 'var(--sp-2) var(--sp-4)',
+      padding: 'var(--sp-2) var(--sp-3)',
+    } satisfies Partial<CSSStyleDeclaration>);
+    // Un hueco posicionado (top + translateY) y, dentro, el cartel que se anima (solo transform y
+    // opacity): así la animación no pisa la colocación.
+    const slot = document.createElement('div');
+    Object.assign(slot.style, {
+      position: 'absolute',
+      left: '0',
+      right: '0',
+      top: '50%',
+      display: 'flex',
+      justifyContent: 'center',
+      transform: 'translateY(-50%)',
     } satisfies Partial<CSSStyleDeclaration>);
     wrap.append(band, title);
     if (opts.sub) {
@@ -91,8 +157,13 @@ export class BannerOverlay {
       } satisfies Partial<CSSStyleDeclaration>);
       wrap.append(sub);
     }
-    this.layer.appendChild(wrap);
-    this.current = wrap;
+    slot.appendChild(wrap);
+    this.layer.appendChild(slot);
+    this.current = slot;
+    if (place) {
+      const y = place(wrap.offsetHeight);
+      if (y !== null && Number.isFinite(y)) slot.style.top = `${Math.round(y)}px`;
+    }
 
     const enter = this.reducedMotion ? 120 : 340;
     const exit = 160;
@@ -113,8 +184,8 @@ export class BannerOverlay {
         ];
     const anim = wrap.animate(frames, { duration: total, fill: 'forwards' });
     anim.onfinish = () => {
-      wrap.remove();
-      if (this.current === wrap) this.current = null;
+      slot.remove();
+      if (this.current === slot) this.current = null;
     };
     this.anim = { a: anim, start: this.manualClock ?? 0 };
     if (this.manualClock !== null) {
