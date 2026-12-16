@@ -9,7 +9,6 @@ import type { Analysis } from './analysis';
 import {
   BISHOP,
   KING,
-  KNIGHT,
   PAWN,
   QUEEN,
   RAYS,
@@ -89,38 +88,31 @@ function frontCannotTake(a: Analysis, front: number, s: number): boolean {
 
 /** Ganancia de S capturando la pieza de detrás si la de delante desapareciera de la línea. */
 function gainBehind(b: Board, s: number, front: number, behind: number): number {
-  const sq = b.sq;
-  const saved = sq[front];
-  const side = sideOf(saved);
-  const k0 = b.king[side];
-  sq[front] = 0;
-  if (typeOf(saved) === KING) b.king[side] = -1;
+  const saved = b.sq[front];
+  b.sq[front] = 0;
   const g = seeCapture(b, s, behind);
-  sq[front] = saved;
-  b.king[side] = k0;
+  b.sq[front] = saved;
   return g;
 }
 
 /**
- * Pincho con el rey delante: el rey tiene que apartarse de verdad (no vale si solo puede
- * tapar o capturar) y, se vaya adonde se vaya, la pieza de detrás cae con ganancia.
+ * Pincho con el rey delante: responda el rival lo que responda al jaque (apartar el rey o
+ * tapar), S tiene que seguir en pie y ganar material: la pieza de detrás o la que se interpone.
  */
 function kingSkewerGain(a: Analysis, s: number, behind: number): number {
   let worst = Infinity;
-  let kingMoves = 0;
   const moves = a.legalAfter();
   for (let i = 0; i < moves.length; i++) {
     const mv = moves[i];
-    if (mv.piece !== KING) return 0;
-    kingMoves++;
     const nb = a.after.clone();
     applyMove(nb, mv);
     if (nb.sq[s] !== a.after.sq[s]) return 0;
-    const g = seeCapture(nb, s, behind);
+    const prey = mv.piece === KING ? behind : mv.to;
+    const g = attacksSquare(nb, s, prey) ? seeCapture(nb, s, prey) : 0;
     if (g < worst) worst = g;
     if (worst <= 0) return 0;
   }
-  return kingMoves > 0 ? worst : 0;
+  return moves.length > 0 ? worst : 0;
 }
 
 function skewerIntensity(gain: number): number {
@@ -341,4 +333,3 @@ function findInterference(a: Analysis): TacticEvent | null {
   });
 }
 
-export { KNIGHT };

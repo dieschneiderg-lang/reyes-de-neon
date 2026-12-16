@@ -432,4 +432,3 @@ export function detectMaterial(a: Analysis): TacticEvent[] {
   return out;
 }
 
-export { ROOK };

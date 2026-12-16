@@ -37,6 +37,11 @@ const INVISIBLE_MARKS = /[\u034F\u17B4\u17B5]/g;
 const STACKED_MARKS = new RegExp(`(\\p{M}{${MAX_STACKED_MARKS}})\\p{M}+`, 'gu');
 /** Un nombre tiene que tener algo que se vea: letra, número, signo o símbolo (los emojis lo son). */
 const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+/**
+ * Atajo para el caso de siempre: palabras en ASCII imprimible separadas por un solo espacio.
+ * Un texto así (si además cabe) ya está saneado; se ahorra todo el proceso de abajo.
+ */
+const ALREADY_CLEAN = /^[!-~]+(?: [!-~]+)*$/;
 
 type GraphemeSplitter = (text: string) => string[];
 
@@ -59,6 +64,7 @@ let splitGraphemes: GraphemeSplitter | null = null;
  */
 export function sanitizeName(raw: string): string {
   if (typeof raw !== 'string') return '';
+  if (raw.length <= NAME_MAX_LENGTH && ALREADY_CLEAN.test(raw)) return raw;
   let text = raw.length > RAW_INPUT_LIMIT ? raw.slice(0, RAW_INPUT_LIMIT) : raw;
   text = text
     .replace(INVISIBLE_FORMAT, '')

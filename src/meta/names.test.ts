@@ -93,6 +93,23 @@ describe('sanitizeName', () => {
     expect(sanitizeName('Ana')).toBe('Ana');
   });
 
+  it('el atajo para nombres ASCII ya limpios da lo mismo que el camino completo', () => {
+    const random = seededRandom(31);
+    const alphabet = 'abcXYZ019 _-.!~@#  ';
+    let shortcuts = 0;
+    for (let i = 0; i < 5000; i++) {
+      let raw = '';
+      const length = Math.floor(random() * 20);
+      for (let j = 0; j < length; j++) raw += alphabet[Math.floor(random() * alphabet.length)];
+      const direct = sanitizeName(raw);
+      // Un espacio delante obliga a pasar por el camino completo, que luego lo recorta.
+      expect(sanitizeName(` ${raw}`)).toBe(direct);
+      expect(sanitizeName(`${raw}\u200B`)).toBe(direct);
+      if (direct === raw && raw !== '') shortcuts++;
+    }
+    expect(shortcuts).toBeGreaterThan(500);
+  });
+
   it('fuzz: nunca lanza, es idempotente y siempre cumple los límites', () => {
     const random = seededRandom(1234);
     const pools = [

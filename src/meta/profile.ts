@@ -106,6 +106,8 @@ export const DEFAULT_BOT_LEVEL: BotLevel = 1;
 const MAX_COUNT = 1_000_000;
 const MAX_PLIES = 9_999;
 const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+/** La fecha más lejana que admite Date. */
+const MAX_TIMESTAMP = 8_640_000_000_000_000;
 /** No se miran más entradas que estas de un historial guardado (nunca debería haber más de 30). */
 const HISTORY_SCAN_LIMIT = 200;
 
@@ -165,10 +167,10 @@ export function clampDuration(value: unknown): number {
   return int(value, 0, MAX_DURATION_MS, 0);
 }
 
-/** Hora actual como entero; si el reloj inyectado devuelve basura, la del sistema. */
+/** Hora actual como entero positivo; si el reloj inyectado devuelve basura, la del sistema. */
 export function timestamp(env: ProfileEnv): number {
-  const t = env.now();
-  return typeof t === 'number' && Number.isFinite(t) ? Math.round(t) : Date.now();
+  const t = int(env.now(), 0, MAX_TIMESTAMP, 0);
+  return t > 0 ? t : Date.now();
 }
 
 // ── Piezas del perfil ─────────────────────────────────────────────────────────
@@ -232,7 +234,7 @@ function normalizeSummary(value: unknown): MatchSummary | null {
   if (!isOutcome(value.outcome) || !isEndReason(value.reason) || !isTimeControlId(value.timeControl)) return null;
   if (typeof value.at !== 'number' || !Number.isFinite(value.at) || value.at < 0) return null;
   return makeSummary({
-    at: Math.round(value.at),
+    at: int(value.at, 0, MAX_TIMESTAMP, 0),
     mode: value.mode,
     botLevel: value.mode === 'bot' && isBotLevel(value.botLevel) ? value.botLevel : undefined,
     opponentName: sanitizeName(typeof value.opponentName === 'string' ? value.opponentName : '') || FALLBACK_OPPONENT_NAME,
@@ -321,15 +323,14 @@ export function normalizeProfile(data: RawProfile, env: ProfileEnv): Profile {
   const emotes = unlockedEmotes(bestTrophies, ownedEmotes);
 
   const equipped = isRecord(data.equipped) ? data.equipped.theme : undefined;
+  // Se redondea ANTES de decidir si vale: 0,4 ms «desde 1970» no es una fecha de creación.
+  const createdAt = int(data.createdAt, 0, MAX_TIMESTAMP, 0);
 
   return {
     version: PROFILE_VERSION,
     id: typeof data.id === 'string' && ID_PATTERN.test(data.id) ? data.id : randomId(env.random),
     name: sanitizeName(typeof data.name === 'string' ? data.name : '') || randomDefaultName(env.random),
-    createdAt:
-      typeof data.createdAt === 'number' && Number.isFinite(data.createdAt) && data.createdAt > 0
-        ? Math.round(data.createdAt)
-        : timestamp(env),
+    createdAt: createdAt > 0 ? createdAt : timestamp(env),
     trophies,
     bestTrophies,
     stats: normalizeStats(data.stats),
