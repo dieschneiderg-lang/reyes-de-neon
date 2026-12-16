@@ -172,7 +172,11 @@ export function MatchScreen(props: { game: GameSetup }) {
     }
     setEmotesOpen(false);
     setMenu((m) => ({ ...m, open: false }));
-    const t = setTimeout(() => setShowResult(true), RESULT_DELAY_MS);
+    // Tras un mate, la arena juega su cinemática (hasta ~2,5 s): el panel espera a que termine.
+    // En los demás finales basta con ver la escena breve de celebración o derrota.
+    const reason = ctl?.result.value?.reason;
+    const delay = reason === 'checkmate' ? (motion ? 1500 : 2700) : reason === 'stalemate' ? 1700 : RESULT_DELAY_MS;
+    const t = setTimeout(() => setShowResult(true), delay);
     return () => clearTimeout(t);
   }, [phase, serial]);
 
