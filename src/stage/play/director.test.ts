@@ -308,3 +308,33 @@ describe('coreografías de tácticas (fase 2)', () => {
     expect(seen).toEqual([0, 200]);
   });
 });
+
+describe('eventos de clip de cada personaje', () => {
+  it("fogonazo y humo en el 'fire' de Bastión, polvo en el 'step' del ataque de Galope, golpe al caer el rey", () => {
+    const { world, director, fx, sounds } = setup();
+    world.sync(parseFenPlacement('4k3/8/8/8/8/8/8/R3K1N1 w - - 0 1'));
+    const rook = world.at('a1')!;
+    const knight = world.at('g1')!;
+    const king = world.at('e8')!;
+    rook.puppet.play('attack');
+    director.clipEvent(rook, 'fire');
+    const afterFire = fx.particles.count;
+    expect(afterFire).toBeGreaterThan(10);
+    knight.puppet.play('attack');
+    director.clipEvent(knight, 'step');
+    expect(fx.particles.count).toBeGreaterThan(afterFire);
+    // Un 'step' de Galope fuera del ataque no añade nada aquí (el polvo genérico lo pone la Stage).
+    const n = fx.particles.count;
+    knight.puppet.play('move');
+    director.clipEvent(knight, 'step');
+    expect(fx.particles.count).toBe(n);
+    king.puppet.play('die');
+    director.clipEvent(king, 'land');
+    expect(sounds).toContain('impact-heavy');
+    // Mudo mientras se salta.
+    fx.muted = true;
+    const m = fx.particles.count;
+    director.clipEvent(rook, 'fire');
+    expect(fx.particles.count).toBe(m);
+  });
+});
