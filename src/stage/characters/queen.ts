@@ -31,9 +31,9 @@ const HANDLE_DIR = 62;
 const HANDLE_LEN = 11;
 /** Tramos: largo, grosor al empezar y al acabar, y curva de reposo respecto al tramo anterior. */
 const LASH = [
-  { len: 16, r0: 3.4, r1: 2.8, bend: 22 },
-  { len: 15, r0: 2.8, r1: 2.2, bend: -62 },
-  { len: 13, r0: 2.2, r1: 1.5, bend: -58 },
+  { len: 16, r0: 4, r1: 3.3, bend: 22 },
+  { len: 15, r0: 3.3, r1: 2.6, bend: -62 },
+  { len: 13, r0: 2.6, r1: 2, bend: -58 },
 ] as const;
 const REST_BEND = LASH.map((s) => s.bend);
 
@@ -130,7 +130,7 @@ const bones: RigDef['bones'] = [
     z: 2.5,
     shapes: [
       {
-        d: 'M-6 -108C-18 -110 -30 -102 -33 -88C-34 -82 -32 -76 -30 -72C-29 -80 -26 -88 -20 -93C-16 -97 -10 -99 -5 -99Z',
+        d: 'M-3 -107C-15 -113 -29 -106 -31 -92C-33 -82 -29 -72 -22 -66C-25 -75 -24 -85 -19 -91C-15 -96 -9 -99 -3 -99Z',
         fill: 'bodyDark',
         stroke: 'accent',
         lineWidth: 2,
@@ -202,7 +202,7 @@ const bones: RigDef['bones'] = [
     pivot: J[1],
     z: 6,
     shapes: [
-      { d: taper(J[1], J[2], LASH[0].r0, LASH[0].r1), fill: 'accent', stroke: 'line', lineWidth: 1 },
+      { d: taper(J[1], J[2], LASH[0].r0, LASH[0].r1), fill: 'accent' },
       { d: polyline([J[1], J[2]]), stroke: 'white', lineWidth: 1.4 },
     ],
     halos: [{ x: (J[1][0] + J[2][0]) / 2, y: (J[1][1] + J[2][1]) / 2, r: 14, alpha: 0.45 }],
@@ -213,7 +213,7 @@ const bones: RigDef['bones'] = [
     pivot: J[2],
     z: 6,
     shapes: [
-      { d: taper(J[2], J[3], LASH[1].r0, LASH[1].r1), fill: 'accent', stroke: 'line', lineWidth: 1 },
+      { d: taper(J[2], J[3], LASH[1].r0, LASH[1].r1), fill: 'accent' },
       { d: polyline([J[2], J[3]]), stroke: 'white', lineWidth: 1.2 },
     ],
   },
@@ -223,7 +223,7 @@ const bones: RigDef['bones'] = [
     pivot: J[3],
     z: 6,
     shapes: [
-      { d: taper(J[3], J[4], LASH[2].r0, LASH[2].r1), fill: 'accent', stroke: 'line', lineWidth: 1 },
+      { d: taper(J[3], J[4], LASH[2].r0, LASH[2].r1), fill: 'accent' },
       { d: star(TIP, 7, 2.6), fill: 'accent', stroke: 'line', lineWidth: 1.2 },
       { d: circle(TIP[0], TIP[1], 1.9), fill: 'white', rim: false },
     ],
@@ -430,8 +430,8 @@ const attack: ClipDef = {
       { t: 0, rot: 0 },
       { t: 0.32, rot: -160, ease: 'outCubic' },
       { t: 0.44, rot: -95, ease: 'inQuad' },
-      { t: 0.5, rot: -55, ease: 'outQuad' },
-      { t: 0.62, rot: -45, ease: 'outQuad' },
+      { t: 0.5, rot: -32, ease: 'outQuad' },
+      { t: 0.62, rot: -24, ease: 'outQuad' },
       { t: 1, rot: 0, ease: 'outBack' },
     ],
     weapon: [
@@ -447,8 +447,8 @@ const attack: ClipDef = {
       // Llega con retraso: se dobla hacia atrás mientras el brazo baja.
       { t: 0.44, b: [45, 40, 30], ease: 'inQuad' },
       // Restallido: recto, estirado, la punta cae hacia la víctima.
-      { t: 0.5, b: [0, 4, 22], s: 1.15, ease: 'outQuad' },
-      { t: 0.58, b: [-6, 14, 60], s: 1.05, ease: 'outQuad' },
+      { t: 0.5, b: [-4, 6, 24], s: 1.08, ease: 'outQuad' },
+      { t: 0.58, b: [-8, 16, 60], s: 1.02, ease: 'outQuad' },
       // Vuelve enroscándose.
       { t: 0.78, b: [40, -80, -70], s: 1, ease: 'inOutQuad' },
       { t: 1, b: [null, null, null], ease: 'outBack' },
@@ -483,9 +483,9 @@ const cast: ClipDef = {
     torso: [{ t: 0, rot: -3 }],
     head: [{ t: 0, rot: -5 }],
     armR: [
-      { t: 0, rot: -150 },
-      { t: 0.5, rot: -160, ease: 'inOutSine' },
-      { t: 1, rot: -150, ease: 'inOutSine' },
+      { t: 0, rot: -110 },
+      { t: 0.5, rot: -118, ease: 'inOutSine' },
+      { t: 1, rot: -110, ease: 'inOutSine' },
     ],
     weapon: [
       { t: 0, rot: -60 },
@@ -655,8 +655,8 @@ const cheer: ClipDef = {
     ],
     armR: [
       { t: 0, rot: 0 },
-      { t: 0.25, rot: -150, ease: 'outBack' },
-      { t: 0.62, rot: -170, ease: 'inOutQuad' },
+      { t: 0.25, rot: -125, ease: 'outBack' },
+      { t: 0.62, rot: -135, ease: 'inOutQuad' },
       { t: 1, rot: 0, ease: 'inOutCubic' },
     ],
     weapon: [
@@ -711,17 +711,22 @@ const scared: ClipDef = {
       { t: 0.5, rot: -7, y: 2 },
       { t: 1, rot: -10, y: 2 },
     ],
-    armL: [{ t: 0, rot: 125 }],
-    armR: [{ t: 0, rot: 20 }],
+    armL: [{ t: 0, rot: 30 }],
+    // El brazo del látigo, alzado delante de la cara como un escudo; el látigo cuelga temblando.
+    armR: [
+      { t: 0, rot: -100 },
+      { t: 0.5, rot: -96 },
+      { t: 1, rot: -100 },
+    ],
     weapon: [
-      { t: 0, rot: 24 },
-      { t: 0.5, rot: 32 },
-      { t: 1, rot: 24 },
+      { t: 0, rot: 100 },
+      { t: 0.5, rot: 94 },
+      { t: 1, rot: 100 },
     ],
     ...whip([
-      { t: 0, b: [-6, -20, -40] },
-      { t: 0.5, b: [-2, -30, -30] },
-      { t: 1, b: [-6, -20, -40] },
+      { t: 0, b: [28, -4, -10] },
+      { t: 0.5, b: [32, 4, -2] },
+      { t: 1, b: [28, -4, -10] },
     ]),
     crest: [{ t: 0, rot: -18 }],
     eye: [
@@ -813,10 +818,11 @@ const sad: ClipDef = {
     armL: [{ t: 0, rot: -30 }],
     armR: [{ t: 0, rot: 18 }],
     weapon: [{ t: 0, rot: 26 }],
+    // El látigo, tirado por el suelo delante de ella.
     ...whip([
-      { t: 0, b: [-10, -26, -10] },
-      { t: 0.5, b: [-12, -22, -6], ease: 'inOutSine' },
-      { t: 1, b: [-10, -26, -10], ease: 'inOutSine' },
+      { t: 0, b: [-5, -30, -60] },
+      { t: 0.5, b: [-7, -28, -56], ease: 'inOutSine' },
+      { t: 1, b: [-5, -30, -60], ease: 'inOutSine' },
     ]),
     crest: [
       { t: 0, rot: -30 },
