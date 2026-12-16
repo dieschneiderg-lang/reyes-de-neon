@@ -1,7 +1,8 @@
 /**
  * Hojas de contactos de coreografías tácticas (solo desarrollo): por cada id, UNA imagen con N
- * fotogramas pequeños repartidos por toda la duración de su jugada + coreografía, tomados con el
- * reloj de depuración de la arena (deterministas en tiempo; las partículas pueden variar).
+ * fotogramas pequeños repartidos por toda la duración de su jugada + coreografía (más la cola de
+ * efectos que sigan vivos, hasta 1,5 s), tomados con el reloj de depuración de la arena (deterministas
+ * en tiempo, cartel incluido; las partículas pueden variar). Los avisos de consola salen en rojo.
  *
  * Uso (con el servidor de Vite levantado, p. ej. `npx vite --port 5201 --strictPort`):
  *   node dev/tactics/sheet.cjs <puerto> <carpeta-salida> <id> [<id> …] [opciones]

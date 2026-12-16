@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dev · Hojas de contactos de personajes</title>
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css" />
+    <style>
+      body { margin: 0; background: var(--bg-0); color: var(--text-dim); font: var(--fs-xs) / 1.2 var(--font-body); }
+      #sheet { display: inline-block; padding: 6px; }
+      .row { display: flex; align-items: center; gap: 2px; margin-bottom: 2px; }
+      .label { width: 64px; text-align: right; padding-right: 6px; }
+      .cell { position: relative; }
+      .cell small { position: absolute; left: 2px; top: 1px; opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div id="sheet"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

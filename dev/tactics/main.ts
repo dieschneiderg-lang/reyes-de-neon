@@ -90,6 +90,9 @@ const start = (key: string): void => {
   sounds.length = 0;
   banners.length = 0;
   stage.setPositionFromFen(r.fenBefore);
+  // Sin restos de la reproducción anterior (efectos, partículas, cámara).
+  stage.fx.clear();
+  stage.cam.reset();
   stage.debugClock({ paused });
   void stage.playMove(r.record, r.events);
   $('now').textContent = describe(key);
@@ -98,13 +101,18 @@ const start = (key: string): void => {
 
 const step = (ms: number): void => stage.debugClock({ step: ms });
 
-/** Duración total de la jugada con sus coreografías (reloj de depuración, sin tocar la pausa del usuario). */
+/**
+ * Duración total de la jugada con sus coreografías, incluida la cola de efectos que siguen vivos
+ * (como mucho 1,5 s más). Reloj de depuración; no toca la pausa del usuario.
+ */
 const measure = (key: string): number => {
   const was = paused;
   paused = true;
   start(key);
   let t = 0;
-  while (stage.debugState().animating && t < 15_000) {
+  let tail = 0;
+  while ((stage.debugState().animating || (stage.fx.busy && tail < 1500)) && t < 15_000) {
+    if (!stage.debugState().animating) tail += 16;
     step(16);
     t += 16;
   }

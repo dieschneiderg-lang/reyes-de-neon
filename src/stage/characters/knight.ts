@@ -326,14 +326,14 @@ const move: ClipDef = {
  * RECUPERACIÓN (0.62–1): retrocede y vuelve a alzar la lanza pasándose un poco.
  */
 const attack: ClipDef = {
-  duration: 480,
+  duration: 360,
   breath: 0,
   look: 0.2,
   blink: false,
   tracks: {
     root: [
       { t: 0, x: 0, rot: 0, sx: 1, sy: 1 },
-      { t: 0.3, x: -6, rot: -18, sx: 0.96, sy: 1.06, ease: 'outCubic' },
+      { t: 0.3, x: -4, rot: -12, sx: 0.96, sy: 1.06, ease: 'outCubic' },
       { t: 0.42, x: 4, rot: 4, sx: 1.1, sy: 0.9, ease: 'inQuad' },
       { t: 0.5, x: 22, rot: 10, sx: 1.12, sy: 0.93, ease: 'inCubic' },
       { t: 0.62, x: 18, rot: 6, sx: 1.02, sy: 0.99, ease: 'outQuad' },
@@ -364,7 +364,7 @@ const attack: ClipDef = {
     ],
     head: [
       { t: 0, rot: 0, x: 0 },
-      { t: 0.3, rot: -15, x: -2, ease: 'outCubic' },
+      { t: 0.3, rot: -10, x: -2, ease: 'outCubic' },
       { t: 0.42, rot: 6, x: 1, ease: 'inQuad' },
       { t: 0.5, rot: 12, x: 4, ease: 'inCubic' },
       { t: 0.65, rot: 6, x: 2, ease: 'outQuad' },
@@ -457,14 +457,14 @@ const hit: ClipDef = {
   tracks: {
     root: [
       { t: 0, x: 0, rot: 0, sx: 1, sy: 1 },
-      { t: 0.15, x: -9, rot: -12, sx: 0.9, sy: 1.1, ease: 'outCubic' },
+      { t: 0.15, x: -7, rot: -9, sx: 0.92, sy: 1.08, ease: 'outCubic' },
       { t: 0.5, x: -3, rot: 3, sx: 1.05, sy: 0.95, ease: 'inOutQuad' },
       { t: 0.75, x: 1, rot: -1, sx: 0.99, sy: 1.01, ease: 'inOutQuad' },
       { t: 1, x: 0, rot: 0, sx: 1, sy: 1, ease: 'inOutQuad' },
     ],
     head: [
       { t: 0, rot: 0, x: 0, y: 0 },
-      { t: 0.15, rot: -22, x: -3, y: -3, ease: 'outCubic' },
+      { t: 0.15, rot: -15, x: -3, y: -3, ease: 'outCubic' },
       { t: 0.5, rot: 6, x: 1, y: 1, ease: 'inOutQuad' },
       { t: 1, rot: 0, x: 0, y: 0, ease: 'inOutQuad' },
     ],
@@ -518,8 +518,8 @@ const die: ClipDef = {
   tracks: {
     root: [
       { t: 0, x: 0, rot: 0, sy: 1, sx: 1, alpha: 1 },
-      { t: 0.2, x: -4, rot: -22, sy: 1.05, sx: 0.97, ease: 'outCubic' },
-      { t: 0.34, x: -4, rot: -25, sy: 1.04, sx: 0.98, ease: 'inOutSine' },
+      { t: 0.2, x: -3, rot: -15, sy: 1.05, sx: 0.97, ease: 'outCubic' },
+      { t: 0.34, x: -3, rot: -17, sy: 1.04, sx: 0.98, ease: 'inOutSine' },
       { t: 0.6, x: 14, rot: 66, sy: 0.88, sx: 1.06, ease: 'inQuad' },
       { t: 0.68, x: 15, rot: 58, sy: 0.92, sx: 1.03, ease: 'outQuad' },
       { t: 0.78, x: 16, rot: 70, sy: 0.86, sx: 1.06, ease: 'inQuad' },
@@ -528,8 +528,8 @@ const die: ClipDef = {
     ],
     head: [
       { t: 0, rot: 0 },
-      { t: 0.2, rot: -24, ease: 'outCubic' },
-      { t: 0.34, rot: -20 },
+      { t: 0.2, rot: -14, ease: 'outCubic' },
+      { t: 0.34, rot: -11 },
       { t: 0.6, rot: 18, ease: 'inQuad' },
       { t: 0.7, rot: 12, ease: 'outQuad' },
       { t: 0.8, rot: 20, ease: 'inQuad' },
@@ -601,8 +601,8 @@ const cheer: ClipDef = {
     root: [
       { t: 0, y: 0, rot: 0, sx: 1, sy: 1 },
       { t: 0.12, y: 0, rot: 2, sx: 1.08, sy: 0.86, ease: 'outQuad' },
-      { t: 0.32, y: -10, rot: -27, sx: 0.95, sy: 1.08, ease: 'outBack' },
-      { t: 0.56, y: -8, rot: -23, sx: 0.96, sy: 1.06, ease: 'inOutSine' },
+      { t: 0.32, y: -10, rot: -18, sx: 0.95, sy: 1.08, ease: 'outBack' },
+      { t: 0.56, y: -8, rot: -15, sx: 0.96, sy: 1.06, ease: 'inOutSine' },
       { t: 0.72, y: 0, rot: 4, sx: 1.1, sy: 0.88, ease: 'inQuad' },
       { t: 0.82, y: -4, rot: 0, sx: 0.98, sy: 1.03, ease: 'outQuad' },
       { t: 0.92, y: 0, rot: 0, sx: 1.03, sy: 0.97, ease: 'inQuad' },
@@ -646,8 +646,8 @@ const cheer: ClipDef = {
     head: [
       { t: 0, rot: 0, y: 0 },
       { t: 0.12, rot: 4, y: 2, ease: 'outQuad' },
-      { t: 0.32, rot: -18, y: -1, ease: 'outQuad' },
-      { t: 0.6, rot: -12, y: 0 },
+      { t: 0.32, rot: -10, y: -1, ease: 'outQuad' },
+      { t: 0.6, rot: -7, y: 0 },
       { t: 0.72, rot: 6, y: 2, ease: 'inQuad' },
       { t: 1, rot: 0, y: 0, ease: 'inOutQuad' },
     ],

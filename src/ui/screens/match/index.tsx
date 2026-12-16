@@ -17,6 +17,10 @@ import { DrawOffer, EmotePicker, Intro, MatchMenu, PromotionPicker, Reconnecting
 import { ResultPanel } from './result';
 import './match.css';
 
+/** Tiempo de dibujo por fotograma (ms, mediana) a partir del cual el teléfono se considera lento. */
+const SLOW_FRAME_MS = 11;
+let autoLowered = false;
+
 /** Lo que se deja ver el final en la arena antes del panel de resultado. */
 const RESULT_DELAY_MS = 1_200;
 
@@ -139,6 +143,26 @@ export function MatchScreen(props: { game: GameSetup }) {
 
   const phase = ctl?.phase.value ?? 'intro';
   const serial = ctl?.gameSerial.value ?? 0;
+
+  // Red de seguridad de rendimiento: si el teléfono no da abasto en calidad alta,
+  // se baja a calidad baja (como mucho una vez por sesión; se puede volver a subir en Ajustes).
+  useEffect(() => {
+    if (phase !== 'playing' || autoLowered || settings.peek().quality !== 'high') return;
+    const samples: number[] = [];
+    const id = window.setInterval(() => {
+      const frameMs = stageRef.current?.debugState().frameMs ?? 0;
+      if (frameMs > 0) samples.push(frameMs);
+      if (samples.length < 12) return;
+      window.clearInterval(id);
+      const median = [...samples].sort((a, b) => a - b)[Math.floor(samples.length / 2)] ?? 0;
+      if (median > SLOW_FRAME_MS) {
+        autoLowered = true;
+        store.updateSettings({ quality: 'low' });
+        toast('He bajado la calidad gráfica para que vaya fluido. Puedes cambiarla en Ajustes.', 'info', 4500);
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [phase, serial]);
 
   // El panel de resultado entra tras ver el final en la arena.
   useEffect(() => {

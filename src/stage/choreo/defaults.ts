@@ -184,7 +184,7 @@ const material: Recipe = (ctx) => {
     case 'pieza-colgada':
     case 'ganar-calidad': {
       const net = ev.id === 'ganar-calidad' ? gain - PIECE_VALUE[ctx.record.piece] : gain;
-      kit.label(ctx, ev.targets[0] ?? actor, `+${Math.max(1, net)}`, { at: ctx.times.impact + 60, color: t.epic, force: true });
+      kit.label(ctx, ev.targets[0] ?? actor, `+${Math.max(1, net)}`, { at: ctx.times.impact + 60, color: t.epic, size: 0.42, force: true, follow: false });
       kit.burst(ctx, ev.targets[0] ?? actor, { at: ctx.times.impact + 40, color: t.epic, n: 10 });
       kit.cheer(ctx, actor, { at: A(ctx) + 60, ms: 420 });
       break;

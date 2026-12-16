@@ -425,18 +425,22 @@ export function label(
   ctx: ChoreoContext,
   sq: Square | undefined,
   text: string,
-  o: { at?: number; color?: string; size?: number; force?: boolean } = {},
+  o: { at?: number; color?: string; size?: number; force?: boolean; follow?: boolean } = {},
 ): boolean {
   if (!sq) return false;
   const st = stateOf(ctx);
   if (!o.force && st.labels >= MAX_LABELS) return false;
   const n = st.labels++;
-  const e = ctx.entityAt(sq);
-  const lift = 0.12 + n * 0.3;
-  const where: FxTarget = e ? (): FxPoint => {
-    const p = ctx.pointOf(e, 'top');
-    return { bx: p.bx, by: p.by, h: p.h + lift };
-  } : { ...squareCenter(sq), h: 0.9 + lift };
+  const e = o.follow === false ? undefined : ctx.entityAt(sq);
+  // En la fila de arriba de la pantalla no cabe sobre la cabeza: se pone a la altura del pecho.
+  const top = rankOf(sq) === (ctx.world.orientation === 'w' ? 7 : 0);
+  const lift = (top ? -0.55 : 0.12) + n * 0.3;
+  const where: FxTarget = e
+    ? (): FxPoint => {
+        const p = ctx.pointOf(e, 'top');
+        return { bx: p.bx, by: p.by, h: p.h + lift };
+      }
+    : { ...squareCenter(sq), h: 0.9 + lift };
   at(ctx, (o.at ?? ctx.times.arrive) + n * 120, () => ctx.fx.floatText(where, text, { color: o.color ?? tones(ctx).main, size: o.size ?? 0.26, duration: 900 }));
   return true;
 }

@@ -104,10 +104,10 @@ const bones: RigDef['bones'] = [
     z: 3,
     shapes: [
       { d: ellipse(EYE[0], EYE[1], 12, 9.5), fill: 'visor', rim: false },
-      { d: circle(EYE[0] + 2, EYE[1], 6), fill: 'accent', rim: false },
+      { d: circle(EYE[0] + 2, EYE[1], 7), fill: 'accent', rim: false },
       { d: circle(EYE[0], EYE[1] - 2.5, 2), fill: 'white', rim: false },
     ],
-    halos: [{ x: EYE[0] + 2, y: EYE[1], r: 19, alpha: 0.65 }],
+    halos: [{ x: EYE[0] + 2, y: EYE[1], r: 21, alpha: 0.8 }],
   },
   // ── Visor de mira: aro + retícula (simetría de 90°: puede girar sin fin) ─
   {
@@ -116,7 +116,7 @@ const bones: RigDef['bones'] = [
     pivot: [EYE[0], EYE[1]],
     z: 3.5,
     shapes: [
-      { d: ellipse(EYE[0], EYE[1], 14, 11.5), stroke: 'metal', lineWidth: 2.6 },
+      { d: ellipse(EYE[0], EYE[1], 14, 11.5), stroke: 'accent', lineWidth: 2.2, alpha: 0.75 },
       {
         d: `M${EYE[0]} ${EYE[1] - 15}V${EYE[1] - 10}M${EYE[0]} ${EYE[1] + 10}V${EYE[1] + 15}M${EYE[0] - 18} ${EYE[1]}H${EYE[0] - 13}M${EYE[0] + 13} ${EYE[1]}H${EYE[0] + 18}`,
         stroke: 'accent',
@@ -266,7 +266,7 @@ const move: ClipDef = {
  * RECUPERACIÓN: el retroceso lo empuja y vuelve flotando.
  */
 const attack: ClipDef = {
-  duration: 560,
+  duration: 500,
   breath: 0,
   look: 0.2,
   blink: false,
@@ -490,13 +490,17 @@ const die: ClipDef = {
       { t: 0.75, rot: -40, x: -8, y: -4, ease: 'inOutSine' },
       { t: 1, rot: -60, x: -12, y: -8, ease: 'inQuad' },
     ],
+    // Suelta el báculo, que se vence hacia atrás y cae al suelo.
     armR: [
       { t: 0.15, rot: 0 },
-      { t: 0.5, rot: 30, ease: 'inQuad' },
+      { t: 0.5, rot: 24, ease: 'inQuad' },
     ],
     weapon: [
-      { t: 0.15, rot: 0 },
-      { t: 0.5, rot: 60, ease: 'inQuad' },
+      { t: 0.15, rot: 0, x: 0, y: 0 },
+      { t: 0.3, rot: -12, x: 0, y: 2, ease: 'outQuad' },
+      { t: 0.62, rot: -95, x: -10, y: 26, ease: 'inQuad' },
+      { t: 0.72, rot: -86, x: -11, y: 22, ease: 'outQuad' },
+      { t: 0.82, rot: -92, x: -12, y: 26, ease: 'inQuad' },
     ],
     armL: [
       { t: 0.15, rot: 0 },
