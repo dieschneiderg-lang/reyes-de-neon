@@ -182,6 +182,8 @@ export class Stage {
     this.banner = new BannerOverlay(this.container);
 
     this.director = new MoveDirector({ world: this.world, fx: this.fxLayer, camera: this.camera, scheduler: this.scheduler });
+    // El audio de las opciones también le llega al director (antes solo lo hacía setAudio()).
+    this.director.audio = this.audio;
     this.fxLayer.onBanner = (text, o) => this.banner.show(text, o);
     // Eventos de clip → detalles: polvo al pisar o aterrizar, chispas al reventar.
     this.world.onEvent = (e, name) => {
@@ -241,6 +243,7 @@ export class Stage {
   /** Sincronización dura, sin animación. */
   setPosition(position: Position): void {
     this.finishResult();
+    this.banner.clear();
     this.director.finishCurrent();
     this.cancelUiTweens();
     if (this.drag) this.input.cancelDrag();
@@ -412,11 +415,14 @@ export class Stage {
    */
   debugClock(o: { paused?: boolean; step?: number }): void {
     if (o.paused !== undefined) this.paused = o.paused;
+    // Con el reloj en pausa, el cartel (DOM) también sigue al reloj de la arena.
+    this.banner.syncClock(this.paused ? this.time : null);
     let left = Math.max(0, o.step ?? 0);
     while (left > 0) {
       const d = Math.min(16, left);
       this.update(d);
       left -= d;
+      if (this.paused) this.banner.syncClock(this.time);
     }
     if (o.step) this.render();
     this.wake();

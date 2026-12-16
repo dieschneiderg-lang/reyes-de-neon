@@ -8,7 +8,13 @@ import type { BannerOptions } from './fx/layer';
 export class BannerOverlay {
   private readonly layer: HTMLDivElement;
   private current: HTMLElement | null = null;
+  private anim: { a: Animation; start: number } | null = null;
   reducedMotion = false;
+  /**
+   * Reloj manual (pruebas y capturas con el reloj de depuración de la Stage): si es un número, la
+   * animación del cartel no corre sola; sigue a ese reloj (ms) con syncClock().
+   */
+  manualClock: number | null = null;
 
   constructor(container: HTMLElement) {
     const layer = document.createElement('div');
@@ -60,7 +66,8 @@ export class BannerOverlay {
     Object.assign(title.style, {
       position: 'relative',
       fontFamily: 'var(--font-display)',
-      fontSize: 'clamp(26px, 11cqw, 64px)',
+      // Los textos largos («¡MATE DE LAS CHARRETERAS!») se encogen para caber en el ancho.
+      fontSize: `clamp(16px, min(11cqw, ${(120 / Math.max(1, [...text].length)).toFixed(2)}cqw), 64px)`,
       lineHeight: '1',
       letterSpacing: '0.02em',
       color: `var(--${tone})`,
@@ -109,9 +116,43 @@ export class BannerOverlay {
       wrap.remove();
       if (this.current === wrap) this.current = null;
     };
+    this.anim = { a: anim, start: this.manualClock ?? 0 };
+    if (this.manualClock !== null) {
+      anim.pause();
+      anim.currentTime = 0;
+    }
+  }
+
+  /** Con reloj manual, coloca la animación del cartel en el instante `now` (ms); sin él, la reanuda. */
+  syncClock(now: number | null): void {
+    this.manualClock = now;
+    const cur = this.anim;
+    if (!cur) return;
+    if (now === null) {
+      if (cur.a.playState === 'paused') cur.a.play();
+      return;
+    }
+    const total = Number(cur.a.effect?.getComputedTiming().endTime ?? 0);
+    const t = now - cur.start;
+    if (t >= total) {
+      cur.a.finish();
+      this.anim = null;
+      return;
+    }
+    cur.a.pause();
+    cur.a.currentTime = Math.max(0, t);
+  }
+
+  /** Quita al momento el cartel que haya (p. ej. al colocar una posición nueva). */
+  clear(): void {
+    this.anim?.a.cancel();
+    this.anim = null;
+    this.current?.remove();
+    this.current = null;
   }
 
   destroy(): void {
+    this.anim = null;
     this.layer.remove();
     this.current = null;
   }

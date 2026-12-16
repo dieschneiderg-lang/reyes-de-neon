@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dev · Galería de tácticas</title>
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      body { margin: 0; font: var(--fs-md) / 1.4 var(--font-body); background: var(--bg-0); color: var(--text); }
+      main { width: 390px; max-width: 100%; margin: 0 auto; padding: 0 0 var(--sp-7); }
+      h1 { font: var(--fs-lg) var(--font-display); margin: var(--sp-3) var(--sp-3) var(--sp-2); color: var(--cyan); }
+      h2 { font: var(--fs-sm) var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin: var(--sp-4) var(--sp-3) var(--sp-2); }
+      #arena { width: 100%; aspect-ratio: 1 / 1.06; background: var(--bg-void); }
+      .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: 0 var(--sp-3); margin-bottom: var(--sp-2); }
+      button, select { font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); min-height: 40px; padding: 0 var(--sp-3); }
+      button:active, button.on { background: var(--bg-4); border-color: var(--cyan); }
+      label { font-size: var(--fs-sm); color: var(--text-dim); display: flex; gap: var(--sp-1); align-items: center; }
+      #now { font-size: var(--fs-sm); color: var(--lime); padding: var(--sp-2) var(--sp-3); min-height: 3.2em; }
+      .list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1); padding: 0 var(--sp-3); }
+      .list button { text-align: left; min-height: 44px; padding: var(--sp-1) var(--sp-2); line-height: 1.15; }
+      .list small { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+      .list button.bad small { color: var(--red); }
+      body.capture main > :not(.keep) { display: none !important; }
+      body.capture main { padding: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Galería de tácticas</h1>
+      <div id="arena" class="keep"></div>
+      <div id="now">Elige una táctica.</div>
+      <div class="row">
+        <select id="theme"></select>
+        <select id="layer"><option value="override">Coreografías actuales</option><option value="default">Solo genéricas</option></select>
+        <label><input type="checkbox" id="reduced" /> Movimiento reducido</label>
+      </div>
+      <div class="row">
+        <button id="replay">↻ Repetir</button>
+        <button id="pause">Pausa</button>
+        <button id="step">+50 ms</button>
+        <button id="slow">Lento ×4</button>
+      </div>
+      <h2>Fin de partida sin jugada</h2>
+      <div class="row" id="results"></div>
+      <h2>Varias tácticas a la vez</h2>
+      <div class="list" id="combos"></div>
+      <div id="groups"></div>
+    </main>
+    <script type="module" src="./tactics/main.ts"></script>
+  </body>
+</html>

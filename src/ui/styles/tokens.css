@@ -31,6 +31,7 @@
   --gold: #ffc93d; /* trofeos */
   --gold-deep: #d98e00;
   --orange: #ff8a3d;
+  --orange-deep: #d9601a;
   --red: #ff3b5c; /* jaque · frenesí · peligro */
   --red-deep: #c4123a;
 
@@ -40,6 +41,7 @@
   --violet-rgb: 139, 92, 255;
   --lime-rgb: 184, 255, 61;
   --gold-rgb: 255, 201, 61;
+  --orange-rgb: 255, 138, 61;
   --red-rgb: 255, 59, 92;
 
   /* ── Brillos (box-shadow / text-shadow) ───────────────────────────────── */
