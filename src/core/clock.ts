@@ -41,7 +41,6 @@ export class Clock {
     const t = this.now();
     this.settle(t);
     this.active = color;
-    this.since = t;
   }
 
   /**
@@ -54,7 +53,6 @@ export class Clock {
     this.settle(t);
     if (this.left[color] > 0) this.left[color] += this.incMs;
     this.active = opposite(color);
-    this.since = t;
     return this.left[color];
   }
 
@@ -103,7 +101,7 @@ export class Clock {
     return rest > 0 ? rest : 0;
   }
 
-  /** Descuenta al reloj que corre lo transcurrido hasta `t` y pone el contador a cero. */
+  /** Descuenta al reloj que corre lo transcurrido hasta `t` y deja `t` como nuevo punto de partida. */
   private settle(t: number): void {
     const color = this.active;
     if (color) {

@@ -70,14 +70,12 @@ export interface MatchRewards {
  * inválido se sustituye por el último elegido; los trofeos del rival se acotan a [0, MAX_TROPHIES]
  * y, si no son un número, se toma al rival por un igual.
  */
-export function trophyContext(
-  profile: Profile,
-  input: { mode?: unknown; botLevel?: unknown; opponent?: unknown },
-): TrophyContext {
-  const opponent: Record<string, unknown> = isRecord(input.opponent) ? input.opponent : {};
+export function trophyContext(profile: Profile, input: unknown): TrophyContext {
+  const data: Record<string, unknown> = isRecord(input) ? input : {};
+  const opponent: Record<string, unknown> = isRecord(data.opponent) ? data.opponent : {};
   return {
-    mode: input.mode === 'online' ? 'online' : 'bot',
-    botLevel: isBotLevel(input.botLevel) ? input.botLevel : profile.lastBotLevel,
+    mode: data.mode === 'online' ? 'online' : 'bot',
+    botLevel: isBotLevel(data.botLevel) ? data.botLevel : profile.lastBotLevel,
     opponentTrophies: sanitizeTrophies(opponent.trophies, profile.trophies),
   };
 }
@@ -97,11 +95,13 @@ export function resolveMatch(
   input: MatchOutcomeInput,
   at: number,
 ): { profile: Profile; rewards: MatchRewards } {
-  // Todo lo que llega se trata como dato de fuera (parte viene del rival, por la red).
-  const ctx = trophyContext(profile, input);
-  const outcome: Outcome = isOutcome(input.outcome) ? input.outcome : 'draw';
-  const reason: EndReason = isEndReason(input.reason) ? input.reason : outcome === 'draw' ? 'agreement' : 'resign';
-  const opponent: Record<string, unknown> = isRecord(input.opponent) ? input.opponent : {};
+  // Todo lo que llega se trata como dato de fuera (parte viene del rival, por la red): se valida
+  // campo a campo y lo que no encaje se sustituye por un valor neutro. Nunca lanza.
+  const data: Record<string, unknown> = isRecord(input) ? input : {};
+  const ctx = trophyContext(profile, data);
+  const outcome: Outcome = isOutcome(data.outcome) ? data.outcome : 'draw';
+  const reason: EndReason = isEndReason(data.reason) ? data.reason : outcome === 'draw' ? 'agreement' : 'resign';
+  const opponent: Record<string, unknown> = isRecord(data.opponent) ? data.opponent : {};
   const opponentName =
     sanitizeName(typeof opponent.name === 'string' ? opponent.name : '') ||
     (ctx.mode === 'bot' ? BOT_LEVELS[ctx.botLevel].name : FALLBACK_OPPONENT_NAME);
@@ -140,8 +140,8 @@ export function resolveMatch(
 
   // ── Libro de tácticas ──
   const gained = new Map<TacticId, number>();
-  if (Array.isArray(input.tactics)) {
-    for (const id of input.tactics) {
+  if (Array.isArray(data.tactics)) {
+    for (const id of data.tactics) {
       if (isTacticId(id)) gained.set(id, (gained.get(id) ?? 0) + 1);
     }
   }
@@ -170,9 +170,9 @@ export function resolveMatch(
     outcome,
     reason,
     trophiesDelta,
-    plies: clampPlies(input.plies),
-    durationMs: clampDuration(input.durationMs),
-    timeControl: isTimeControlId(input.timeControl) ? input.timeControl : profile.lastTimeControl,
+    plies: clampPlies(data.plies),
+    durationMs: clampDuration(data.durationMs),
+    timeControl: isTimeControlId(data.timeControl) ? data.timeControl : profile.lastTimeControl,
   });
 
   const next: Profile = {

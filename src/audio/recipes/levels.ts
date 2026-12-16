@@ -1,0 +1,128 @@
+/**
+ * Mezcla de los efectos: nivel de cada receta, qué voces están protegidas del robo y cuáles
+ * varían un poco de afinación en cada disparo.
+ */
+import type { SfxId } from '../../shared/sfx';
+
+/**
+ * Ganancia de cada receta. Los valores salen de medir la sonoridad de cada efecto en Chromium
+ * (dev/audio/measure.cjs, columna «LUFS») y ajustarla al objetivo de su familia:
+ * interfaz muy discreta, movimientos por debajo de los ataques, y los grandes momentos arriba.
+ */
+export const LEVELS: Record<SfxId, number> = {
+  'ui-tap': 1,
+  'ui-back': 1,
+  'ui-confirm': 1,
+  'ui-error': 1,
+  'ui-toggle': 1,
+  'ui-open': 1,
+  'ui-close': 1,
+  'match-found': 1,
+  'countdown-tick': 1,
+  'countdown-go': 1,
+  select: 1,
+  deselect: 1,
+  illegal: 1,
+  'premove-set': 1,
+  'premove-fire': 1,
+  'move-p': 1,
+  'move-n': 1,
+  'move-b': 1,
+  'move-r': 1,
+  'move-q': 1,
+  'move-k': 1,
+  'atk-p': 1,
+  'atk-n': 1,
+  'atk-b': 1,
+  'atk-r': 1,
+  'atk-q': 1,
+  'atk-k': 1,
+  'die-p': 1,
+  'die-n': 1,
+  'die-b': 1,
+  'die-r': 1,
+  'die-q': 1,
+  'die-k': 1,
+  whoosh: 1,
+  'impact-light': 1,
+  'impact-heavy': 1,
+  beam: 1,
+  chain: 1,
+  shatter: 1,
+  sparkle: 1,
+  scan: 1,
+  castle: 1,
+  'en-passant': 1,
+  promote: 1,
+  check: 1,
+  'double-check': 1,
+  checkmate: 1,
+  stalemate: 1,
+  'tactic-ataque': 1,
+  'tactic-linea': 1,
+  'tactic-material': 1,
+  'tactic-peon': 1,
+  'tactic-estilo': 1,
+  'tactic-epic': 1,
+  'tick-low': 1,
+  'frenzy-start': 1,
+  flag: 1,
+  victory: 1,
+  defeat: 1,
+  draw: 1,
+  'trophy-gain': 1,
+  'trophy-loss': 1,
+  'league-up': 1,
+  unlock: 1,
+  'emote-risa': 1,
+  'emote-llanto': 1,
+  'emote-furia': 1,
+  'emote-pulgar': 1,
+  'emote-gg': 1,
+  'emote-uy': 1,
+  'emote-zzz': 1,
+  'emote-corona': 1,
+  'opponent-joined': 1,
+  'opponent-left': 1,
+  reconnected: 1,
+  'draw-offer': 1,
+};
+
+/** Voces que solo se roban si no queda ninguna normal: los momentos que no pueden cortarse. */
+export const PROTECTED: ReadonlySet<SfxId> = new Set<SfxId>([
+  'victory',
+  'defeat',
+  'checkmate',
+  'die-k',
+  'league-up',
+  'flag',
+  'tactic-epic',
+]);
+
+/**
+ * Efectos que se repiten mucho y cambian ligeramente de afinación en cada disparo (± este
+ * porcentaje) para no sonar a metralleta de clones. Los sonidos con notas afinadas no varían.
+ */
+export const PITCH_VARIATION: Partial<Record<SfxId, number>> = {
+  'move-p': 0.03,
+  'move-n': 0.03,
+  'move-b': 0.02,
+  'move-r': 0.03,
+  'move-q': 0.03,
+  'move-k': 0.03,
+  'atk-p': 0.03,
+  'atk-n': 0.02,
+  'atk-b': 0.03,
+  'atk-r': 0.03,
+  'atk-q': 0.03,
+  'atk-k': 0.03,
+  'die-p': 0.03,
+  'die-n': 0.02,
+  'die-b': 0.03,
+  'die-r': 0.03,
+  'die-q': 0.03,
+  whoosh: 0.05,
+  'impact-light': 0.05,
+  'impact-heavy': 0.04,
+  'tick-low': 0.015,
+};

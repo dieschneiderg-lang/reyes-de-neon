@@ -404,6 +404,10 @@ export function parseProfileData(raw: unknown): RawProfile | null {
  */
 export function loadProfile(raw: unknown, env: ProfileEnv, steps: readonly Migration[] = MIGRATIONS): Profile {
   const data = parseProfileData(raw);
-  if (!data) return createProfile(env);
+  return data ? profileFromData(data, env, steps) : createProfile(env);
+}
+
+/** De datos ya interpretados (un objeto cualquiera) a perfil válido: migra y normaliza. */
+export function profileFromData(data: RawProfile, env: ProfileEnv, steps: readonly Migration[] = MIGRATIONS): Profile {
   return normalizeProfile(migrateProfileData(data, steps), env);
 }

@@ -33,6 +33,26 @@ function repetitionKey(fen: string): string {
   return fen.split(' ', 4).join(' ');
 }
 
+/**
+ * chess.js da las cuatro coronaciones de un peón como n, b, r, q. Aquí van en el orden natural de un
+ * selector (q, r, b, n): quien coja «la primera» corona a dama.
+ */
+function orderPromotions(moves: MoveInput[]): MoveInput[] {
+  const rank = (m: MoveInput): number => PROMOTION_PIECES.indexOf(m.promotion as PromotionPiece);
+  let i = 0;
+  while (i < moves.length) {
+    const head = moves[i];
+    let j = i + 1;
+    if (head.promotion) {
+      while (j < moves.length && moves[j].promotion && moves[j].from === head.from && moves[j].to === head.to) j++;
+      const group = moves.slice(i, j).sort((a, b) => rank(a) - rank(b));
+      moves.splice(i, j - i, ...group);
+    }
+    i = j;
+  }
+  return moves;
+}
+
 function sameMove(a: MoveInput, b: MoveInput): boolean {
   return a.from === b.from && a.to === b.to && (a.promotion ?? undefined) === (b.promotion ?? undefined);
 }
@@ -71,7 +91,7 @@ export class Rules {
       throw new Error(`FEN no válido («${fen}»): el bando que no mueve está en jaque`);
     }
     this.startFen = this.chess.fen();
-    this.sync(this.startFen, true);
+    this.sync(this.startFen);
   }
 
   /**
@@ -120,7 +140,7 @@ export class Rules {
     return piece ? { color: piece.color, type: piece.type } : undefined;
   }
 
-  /** Jugadas legales del bando que mueve. Las coronaciones aparecen una vez por pieza. Vacío si la partida terminó. */
+  /** Jugadas legales del bando que mueve. Las coronaciones aparecen una vez por pieza (q, r, b, n). Vacío si la partida terminó. */
   legalMoves(): MoveInput[] {
     return this.legal.map(copyMove);
   }
@@ -261,7 +281,7 @@ export class Rules {
     }
     if (castle) record.rookMove = { ...ROOK_MOVES[color][castle] };
 
-    this.sync(made.after, true);
+    this.sync(made.after);
     record.isCheck = this.check;
     record.isCheckmate = this.outcome?.reason === 'checkmate';
 
@@ -279,8 +299,11 @@ export class Rules {
     copy.capturedBy.b.push(...this.capturedBy.b);
     copy.seen.clear();
     for (const [key, count] of this.seen) copy.seen.set(key, count);
-    // Con el recuento de repeticiones ya copiado, se vuelve a juzgar la posición.
-    copy.sync(this.currentFen, false);
+    // La copia se ha juzgado sin historial: lo único que puede faltarle es un final por triple repetición.
+    if (this.outcome) {
+      copy.outcome = { ...this.outcome };
+      copy.legal = [];
+    }
     return copy;
   }
 
@@ -297,13 +320,13 @@ export class Rules {
     return null;
   }
 
-  /** Rehace la caché tras cargar una posición o jugar. `count` = anotar la posición para la triple repetición. */
-  private sync(fen: string, count: boolean): void {
+  /** Rehace la caché tras cargar una posición o jugar, y anota la posición para la triple repetición. */
+  private sync(fen: string): void {
     this.currentFen = fen;
     const key = repetitionKey(fen);
-    if (count) this.seen.set(key, (this.seen.get(key) ?? 0) + 1);
+    this.seen.set(key, (this.seen.get(key) ?? 0) + 1);
     this.check = this.chess.isCheck();
-    const moves = listLegalMoves(this.chess);
+    const moves = orderPromotions(listLegalMoves(this.chess));
     this.outcome = this.judge(moves.length === 0, key);
     this.legal = this.outcome ? [] : moves;
   }
