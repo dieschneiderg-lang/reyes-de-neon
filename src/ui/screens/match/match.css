@@ -1,6 +1,8 @@
 /* Pantalla de partida. Prefijo .match-… Colores, fuentes y brillos: solo tokens. */
 
 .match {
+  /* Contenedor de tamaño: la arena se mide con su ancho (cqw). */
+  container-type: inline-size;
   gap: var(--sp-1);
   overflow: hidden;
   padding-top: calc(var(--safe-top) + var(--sp-2));
@@ -209,9 +211,14 @@
 /* ── Arena ───────────────────────────────────────────────────────────────── */
 .match-arena {
   position: relative;
-  flex: 0 1 auto;
-  /* Tablero + margen para las cabezas de la última fila. */
-  aspect-ratio: 1 / 1.075;
+  /*
+   * Escenario: la cuadrícula ocupa el ancho y el decorado (bases, muros) llena el alto que sobre.
+   * Parte de 1 : 1,075 (tablero + cabezas), crece si hay sitio hasta 1 : 1,35 y, si no lo hay,
+   * encoge como antes. Las medidas van en cqw (ancho de .match, que es contenedor).
+   */
+  flex: 1 1 auto;
+  height: calc(100cqw * 1.075);
+  max-height: calc(100cqw * 1.35);
   min-height: 0;
   width: 100%;
 }

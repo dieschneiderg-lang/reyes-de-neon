@@ -2,8 +2,9 @@
  * La Stage: la arena en un <canvas>. Une el tablero, los personajes, los efectos, la cámara y la
  * interacción, y lleva el bucle de animación.
  *
- *  - El lienzo llena su contenedor (se adapta con ResizeObserver) y el tablero se encaja dejando
- *    margen arriba para las cabezas de la última fila. devicePixelRatio limitado a 3 (2 en calidad baja).
+ *  - El lienzo llena su contenedor (se adapta con ResizeObserver) y el escenario se encaja: la
+ *    cuadrícula a lo ancho y el decorado (bases, muros) en el alto que sobre (ver board/view.ts).
+ *    devicePixelRatio limitado a 3 (2 en calidad baja).
  *  - Bucle con requestAnimationFrame y dt acotado: 60 fps cuando hay acción, ~30 en reposo, nada
  *    con la pestaña oculta.
  *  - Lo pesado está fuera: lógica en play/ (mundo y director), fx/ (efectos), input/ (gestos) y
@@ -19,6 +20,7 @@ import { BannerOverlay } from './banner';
 import { parseFenPlacement } from './board/fen';
 import { squareCenter } from './board/geometry';
 import { arenaBackground, paintBoard, paintHighlights, type HighlightState } from './board/paint';
+import { paintAmbient } from './board/scene';
 import { FEET_H, RIG_TO_SQ, BoardView, type Rect } from './board/view';
 import { Camera } from './fx/camera';
 import { drawEffects, drawParticles } from './fx/draw';
@@ -640,6 +642,8 @@ export class Stage {
     }
     ctx.drawImage(this.boardCanvas, 0, 0, this.canvas.width, this.canvas.height, 0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(ca, cb, cc, cd, ce, cf);
+    // Vida ambiental del escenario (costura, pilotos, motas): nada en calidad baja ni con movimiento reducido.
+    if (this.quality !== 'low' && !this.reducedMotion) paintAmbient(ctx, view, this.theme, glowAtlas, this.time);
 
     // Resaltados.
     const hl = this.hl;

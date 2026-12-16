@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dev · Escenario</title>
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg-void); color: var(--text); font: var(--fs-sm) / 1.3 var(--font-body); }
+      .grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+      .cell { display: flex; flex-direction: column; gap: 4px; }
+      .cell b { font: var(--fs-sm) var(--font-display); color: var(--text-dim); }
+      .arena { position: relative; background: var(--bg-void); }
+    </style>
+  </head>
+  <body>
+    <!--
+      Escenario de la arena aislado (para capturas y medir el coste por fotograma). Parámetros:
+        w, h                  tamaño del contenedor en px CSS (por defecto 390 × 419)
+        theme=<id>|all        un tema o la hoja de contactos de los 6
+        orient=w|b            bando abajo
+        fen=<FEN>             posición
+        hl=1                  resaltados de ejemplo (última jugada, jaque, selección y pistas)
+        quality=high|low      reduced=1
+      Expone window.__stages y window.__ready.
+    -->
+    <div class="grid" id="root"></div>
+    <script type="module" src="./arena/main.ts"></script>
+  </body>
+</html>
