@@ -109,11 +109,15 @@ export class World {
     this.bySquare.set(sq, entity);
   }
 
-  /** Cambia de personaje (coronación): nuevo títere, misma entidad. */
-  retype(entity: Entity, type: PieceType): void {
-    if (entity.type === type) return;
+  /**
+   * Cambia de personaje (coronación). Con `visual = false` solo cambia el tipo LÓGICO y el títere
+   * sigue siendo el de antes hasta que la animación lo transforme (otra llamada con visual = true).
+   */
+  retype(entity: Entity, type: PieceType, visual = true): void {
     entity.type = type;
-    entity.puppet = new Puppet(compileRig(rigFor(type)), entity.id + 7919);
+    if (visual && entity.puppet.rig.def.piece !== type) {
+      entity.puppet = new Puppet(compileRig(rigFor(type)), entity.id + 7919);
+    }
   }
 
   /** Deja una entidad viva exactamente en su casilla, en reposo visual. */
@@ -145,7 +149,7 @@ export class World {
   sync(position: Position): void {
     for (const e of [...this.entities]) {
       const want = e.square ? position[e.square] : undefined;
-      if (!e.square || !want || want.type !== e.type || want.color !== e.color) this.remove(e);
+      if (!e.square || !want || want.type !== e.type || want.color !== e.color || e.puppet.rig.def.piece !== e.type) this.remove(e);
     }
     for (const sq of Object.keys(position) as Square[]) {
       const p = position[sq];

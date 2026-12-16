@@ -14,7 +14,7 @@ import { CHARACTERS } from '../../shared/characters';
 import { attackSfx, deathSfx, moveSfx, SILENT_AUDIO, type AudioPort, type SfxId } from '../../shared/sfx';
 import { sortByIntensity, type TacticEvent } from '../../shared/tactics';
 import { BOARD_THEMES, type BoardTheme } from '../../shared/themes';
-import { PIECE_VALUE, type Color, type MoveRecord, type Square } from '../../shared/types';
+import { PIECE_VALUE, type Color, type MoveRecord, type PieceType, type Square } from '../../shared/types';
 import { parseFenPlacement } from '../board/fen';
 import { boardToScreenX, squareCenter } from '../board/geometry';
 import { FEET_H, RIG_TO_SQ } from '../board/view';
@@ -54,6 +54,11 @@ const TRAVEL: Record<TravelStyle, { ease: Easing; arc: number; hover: number; sq
 /** Duración (ms) de un desplazamiento normal según la distancia en casillas: 180–260. */
 export function travelDuration(dist: number): number {
   return clamp(165 + 16 * dist, 180, 260);
+}
+
+/** El personaje que SE VE (en una coronación, el tipo lógico cambia antes que el títere). */
+function visualPiece(e: Entity): PieceType {
+  return e.puppet.rig.def.piece;
 }
 
 export class MoveDirector {
@@ -124,6 +129,8 @@ export class MoveDirector {
 
     const base = new Timeline();
     const local = this.buildBase(base, record, mover, victim, rook);
+    // La coronación también es lógica e inmediata; el títere se transforma al llegar.
+    if (record.promotion) world.retype(mover, record.promotion, false);
     tl.add(lead, base);
     times.start = lead;
     times.impact = lead + local.impact;
@@ -148,7 +155,7 @@ export class MoveDirector {
   /** Monta la jugada base en `tl` (empieza en 0). Devuelve los instantes de impacto y llegada. */
   private buildBase(tl: Timeline, rec: MoveRecord, mover: Entity, victim: Entity | null, rook: Entity | null): { impact: number; arrive: number } {
     const to = squareCenter(rec.to);
-    const info = CHARACTERS[mover.type];
+    const info = CHARACTERS[visualPiece(mover)];
     let arrive: number;
     let impact: number;
 
@@ -173,7 +180,7 @@ export class MoveDirector {
     if (rec.promotion) {
       const promo = rec.promotion;
       tl.at(arrive, (skipped) => {
-        this.deps.world.retype(mover, promo);
+        this.deps.world.retype(mover, promo, true);
         if (skipped) return;
         mover.puppet.play('spawn', { blend: 0 });
         mover.puppet.flash(1, 260);
@@ -205,7 +212,7 @@ export class MoveDirector {
   private meleeCapture(tl: Timeline, rec: MoveRecord, mover: Entity, victim: Entity): { impact: number; arrive: number } {
     const v = { bx: victim.bx, by: victim.by };
     const to = squareCenter(rec.to);
-    const info = CHARACTERS[mover.type];
+    const info = CHARACTERS[visualPiece(mover)];
     const d = Math.hypot(v.bx - mover.bx, v.by - mover.by);
     let px = mover.bx;
     let py = mover.by;
@@ -219,7 +226,7 @@ export class MoveDirector {
       const gap = 0.6;
       px = v.bx + ((mover.bx - v.bx) / d) * gap;
       py = v.by + ((mover.by - v.by) / d) * gap;
-      tA = this.travel(tl, 0, mover, px, py, info.travel, clamp(120 + 14 * d, 140, 210), { land: false });
+      tA = this.travel(tl, 0, mover, px, py, info.travel, clamp(110 + 12 * d, 130, 190), { land: false });
     }
     const attack = clipOf(mover.puppet.rig, 'attack');
     const dur = attack.duration;
@@ -228,13 +235,13 @@ export class MoveDirector {
       mover.facing = this.facingToward(px, v.bx, mover.facing);
       if (skipped) return;
       mover.puppet.play('attack', { blend: 60 });
-      this.sfx(attackSfx(mover.type), rec.to);
+      this.sfx(attackSfx(visualPiece(mover)), rec.to);
     });
     tl.at(tH, (skipped) => this.impact(rec, mover, victim, skipped));
     this.fadeVictim(tl, tH, victim);
     const tE = tH + 110;
     const enter = Math.hypot(to.bx - px, to.by - py);
-    const arrive = this.travel(tl, tE, mover, to.bx, to.by, info.travel, enter < 0.02 ? 0 : clamp(110 + 20 * enter, 130, 200), { sound: false, clip: false });
+    const arrive = this.travel(tl, tE, mover, to.bx, to.by, info.travel, enter < 0.02 ? 0 : clamp(100 + 18 * enter, 120, 170), { sound: false, clip: false });
     return { impact: tH, arrive: Math.max(arrive, tE) };
   }
 
@@ -242,17 +249,17 @@ export class MoveDirector {
   private rangedCapture(tl: Timeline, rec: MoveRecord, mover: Entity, victim: Entity): { impact: number; arrive: number } {
     const v = { bx: victim.bx, by: victim.by };
     const to = squareCenter(rec.to);
-    const info = CHARACTERS[mover.type];
+    const info = CHARACTERS[visualPiece(mover)];
     const attack = clipOf(mover.puppet.rig, 'attack');
     const tH = eventTime(attack, 'hit', 0.42) * attack.duration;
-    const heavy = mover.type === 'r';
+    const heavy = visualPiece(mover) === 'r';
     tl.at(0, (skipped) => {
       mover.facing = this.facingToward(mover.bx, v.bx, mover.facing);
       if (skipped) return;
       victim.puppet.play('scared', { blend: 80 });
       victim.facing = this.facingToward(victim.bx, mover.bx, victim.facing);
       mover.puppet.play('attack', { blend: 60 });
-      this.sfx(attackSfx(mover.type), rec.from);
+      this.sfx(attackSfx(visualPiece(mover)), rec.from);
     });
     tl.at(tH, (skipped) => {
       if (!skipped) {
@@ -281,7 +288,7 @@ export class MoveDirector {
     this.focusOn({ bx: victim.bx, by: victim.by }, 2200);
     if (skipped) return;
     const { fx, camera } = this.deps;
-    const kills = CHARACTERS[mover.type].kills;
+    const kills = CHARACTERS[visualPiece(mover)].kills;
     const at: FxPoint = { bx: victim.bx, by: victim.by, h: CHEST_H };
     const vp = this.side(victim.color);
     const mp = this.side(mover.color);
@@ -304,7 +311,7 @@ export class MoveDirector {
 
   /** La víctima se desvanece tras el golpe (su clip 'die' ya hace el espectáculo). */
   private fadeVictim(tl: Timeline, tH: number, victim: Entity): void {
-    tl.tween(tH + 200, 160, (k) => {
+    tl.tween(tH + 170, 140, (k) => {
       victim.alpha = 1 - k;
       victim.shadow = 1 - k;
     });
@@ -359,7 +366,7 @@ export class MoveDirector {
           e.puppet.play('move', style === 'march' ? { duration: dur / hops, blend: 50 } : { blend: 60 });
           e.puppet.setMotion(140 * e.facing, 0);
         }
-        if (o.sound !== false && !this.skipping) this.sfx(moveSfx(e.type), e.square ?? undefined, 0.7);
+        if (o.sound !== false && !this.skipping) this.sfx(moveSfx(visualPiece(e)), e.square ?? undefined, 0.7);
       },
     );
     if (land) {
@@ -384,7 +391,7 @@ export class MoveDirector {
       world.settle(e);
       e.puppet.setMotion(0, 0);
     }
-    if (rec.promotion && mover.type !== rec.promotion) world.retype(mover, rec.promotion);
+    if (rec.promotion) world.retype(mover, rec.promotion, true);
     if (skipped) {
       mover.puppet.toBase(0);
       rook?.puppet.toBase(0);

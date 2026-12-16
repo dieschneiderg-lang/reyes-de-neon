@@ -68,7 +68,7 @@ export const LEVELS: Record<BotLevel, LevelConfig> = {
     bookPlies: 6,
     bookChance: 0.85,
   },
-  3: { human: null, maxNodes: 60_000, openingBiasCp: 22, baseBiasCp: 6, bookPlies: 8, bookChance: 1 },
+  3: { human: null, maxNodes: 250_000, openingBiasCp: 22, baseBiasCp: 6, bookPlies: 8, bookChance: 1 },
   4: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
 };
 

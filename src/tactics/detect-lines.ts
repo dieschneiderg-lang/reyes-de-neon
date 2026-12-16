@@ -198,6 +198,8 @@ export function detectLines(a: Analysis, usedLines: Set<number>): { events: Tact
     const target = typeOf(sq[p2]);
     const st = typeOf(sq[s]);
     if (!(target === KING || target === QUEEN || (target === ROOK && st === BISHOP))) continue;
+    // Una torre tras su propio peón (la de a8 vista desde g2 en cualquier fianchetto) es paisaje.
+    if (target === ROOK && typeOf(sq[p1]) === PAWN) continue;
     if (usedLines.has(s * 8 + dir)) continue;
     const mid = sq[p1];
     if (sideOf(mid) === me) {

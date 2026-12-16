@@ -20,6 +20,8 @@ export interface PlayOptions {
   /** Nodos por jugada, por nivel (determinista: no interviene el reloj). */
   nodes: Record<BotLevel, number>;
   maxPlies?: number;
+  /** Posición inicial distinta de la estándar. */
+  startFen?: string;
   /** Jugadas iniciales forzadas (UCI), para variar partidas deterministas. */
   opening?: string[];
   /** Si es true no se usa el libro (el sesgo de variedad sigue activo). */
@@ -37,7 +39,7 @@ function endReason(c: Chess): EndReason {
 
 /** Juega una partida completa. Lanza si el motor devuelve una jugada ilegal (chess.js la rechaza). */
 export function playGame(o: PlayOptions): GameResult {
-  const c = new Chess();
+  const c = o.startFen ? new Chess(o.startFen) : new Chess();
   const moves: string[] = [];
   const maxPlies = o.maxPlies ?? 400;
   for (const uci of o.opening ?? []) {
@@ -47,7 +49,7 @@ export function playGame(o: PlayOptions): GameResult {
   while (!c.isGameOver() && moves.length < maxPlies) {
     const level = c.turn() === 'w' ? o.white : o.black;
     const r = searchPosition(
-      { moves, level, clockMs: 60_000, incMs: 0 },
+      { moves, startFen: o.startFen, level, clockMs: 60_000, incMs: 0 },
       { maxNodes: o.nodes[level], seed: o.seed * 1009 + moves.length, useBook: o.useBook },
     );
     // chess.js lanza si la jugada no es legal.

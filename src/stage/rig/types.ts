@@ -139,7 +139,7 @@
  *   □ Tiene 'root', 'body', 'head', 'eye' y, si lleva arma, 'weapon' + ancla 'weapon'.
  *   □ Los 12 clips; 'attack' emite 'hit'; 'die' tiene `hold` y emite 'gone'; los bucles cierran.
  *   □ Ataque con anticipación, impacto y recuperación; nada se mueve a velocidad constante.
- *   □ ≤ ~22 formas y ≤ 3 halos (hay 32 personajes en pantalla en un móvil).
+ *   □ ≤ 25 formas y ≤ 3 halos (hay 32 personajes en pantalla en un móvil).
  *   □ Se ve bien en al menos 3 temas (neon, solar, glaciar) y con el tablero girado.
  * ════════════════════════════════════════════════════════════════════════════════════════════
  */
