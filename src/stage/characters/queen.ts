@@ -42,12 +42,10 @@ const step = (p: P, dir: number, len: number): P => [p[0] + Math.cos(rad(dir)) *
 
 /** Articulaciones del látigo en reposo: J[0] = mano, J[1] = punta del mango, J[2..4] = final de cada tramo. */
 const J: P[] = [HAND, step(HAND, HANDLE_DIR, HANDLE_LEN)];
-const DIRS: number[] = [];
 {
   let dir = HANDLE_DIR;
   LASH.forEach((s, i) => {
     dir += s.bend;
-    DIRS.push(dir);
     J.push(step(J[i + 1], dir, s.len));
   });
 }
@@ -391,7 +389,7 @@ const move: ClipDef = {
  * la punta restalla hacia abajo. RECUPERACIÓN (0.6–1): el látigo vuelve enroscándose y ella se recompone.
  */
 const attack: ClipDef = {
-  duration: 440,
+  duration: 350,
   breath: 0,
   look: 0.2,
   blink: false,
@@ -816,13 +814,13 @@ const sad: ClipDef = {
       { t: 1, rot: 18, y: 3, ease: 'inOutSine' },
     ],
     armL: [{ t: 0, rot: -30 }],
-    armR: [{ t: 0, rot: 18 }],
-    weapon: [{ t: 0, rot: 26 }],
-    // El látigo, tirado por el suelo delante de ella.
+    armR: [{ t: 0, rot: 10 }],
+    weapon: [{ t: 0, rot: 16 }],
+    // El látigo, lacio: la punta se arrastra por el suelo delante de ella.
     ...whip([
-      { t: 0, b: [-5, -30, -60] },
-      { t: 0.5, b: [-7, -28, -56], ease: 'inOutSine' },
-      { t: 1, b: [-5, -30, -60], ease: 'inOutSine' },
+      { t: 0, b: [-6, -50, -46] },
+      { t: 0.5, b: [-8, -46, -42], ease: 'inOutSine' },
+      { t: 1, b: [-6, -50, -46], ease: 'inOutSine' },
     ]),
     crest: [
       { t: 0, rot: -30 },
@@ -913,6 +911,3 @@ export const QUEEN_RIG: RigDef = {
   },
   clips: { idle, ready, move, attack, cast, hit, die, cheer, scared, pinned, sad, spawn },
 };
-
-/** Para pruebas: posición de la punta del látigo en reposo y rumbos de los tramos. */
-export const QUEEN_WHIP = { hand: HAND, joints: J as readonly P[], dirs: DIRS as readonly number[] };

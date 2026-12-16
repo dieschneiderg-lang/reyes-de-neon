@@ -50,6 +50,8 @@ export interface StagePort {
   setHighlights(h: Highlights): void;
   clearSelection(): void;
   playMove(record: MoveRecord, tactics?: TacticEvent[]): Promise<void>;
+  /** Escena de fin de partida cuando no la provoca una jugada (tiempo, rendición, abandono, tablas pactadas). */
+  playResult?(kind: 'win' | 'loss' | 'draw', winner?: Color): void;
 }
 
 /** Petición al bot (la misma forma que `BotThinkRequest` del motor). */
@@ -151,6 +153,9 @@ interface GameParams {
   /** Paso de la cuenta atrás. */
   countStepMs: number;
 }
+
+/** Finales que no los causa una jugada sobre el tablero. */
+const END_WITHOUT_MOVE: ReadonlySet<GameResult['reason']> = new Set(['timeout', 'timeout-insufficient', 'resign', 'abandon', 'agreement']);
 
 export class GameController {
   readonly events = new Emitter<ControllerEvents>();
@@ -759,6 +764,14 @@ export class GameController {
     });
     this.stage.setInteraction(NO_INTERACTION);
     this.stage.setHighlights({ premove: null, check: snap.checkSquare });
+    // Si la partida no acabó con una jugada (que ya trae su propia coreografía), la arena lo escenifica.
+    if (END_WITHOUT_MOVE.has(result.reason)) {
+      try {
+        this.stage.playResult?.(outcome, result.winner ?? undefined);
+      } catch (err) {
+        console.error('[game] la arena no pudo escenificar el final', err);
+      }
+    }
 
     let rewards: MatchRewards | null = null;
     try {
