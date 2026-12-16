@@ -1,0 +1,113 @@
+/*
+ * Reyes de Neón — tokens de diseño.
+ * Única fuente de verdad para color, tipografía, espaciado y brillo.
+ * Regla: ningún componente escribe un color «a mano»; siempre var(--token).
+ */
+:root {
+  /* ── Fondo: noche profunda con tinte azul-violeta ─────────────────────── */
+  --bg-void: #04050d;
+  --bg-0: #070916;
+  --bg-1: #0b0f24;
+  --bg-2: #121838;
+  --bg-3: #1b2350;
+  --bg-4: #27306a;
+  --line: rgba(130, 150, 255, 0.16);
+  --line-strong: rgba(150, 170, 255, 0.34);
+
+  /* ── Texto ────────────────────────────────────────────────────────────── */
+  --text: #f1f4ff;
+  --text-dim: #a3aedb;
+  --text-mute: #6672a3;
+
+  /* ── Neones ───────────────────────────────────────────────────────────── */
+  --cyan: #2ee6ff; /* bando blanco · acción principal */
+  --cyan-deep: #0aa7c9;
+  --magenta: #ff3dbb; /* bando negro · rival */
+  --magenta-deep: #c4148a;
+  --violet: #8b5cff;
+  --violet-deep: #5a2fd6;
+  --lime: #b8ff3d; /* jugadas legales · éxito */
+  --lime-deep: #6fbf00;
+  --gold: #ffc93d; /* trofeos */
+  --gold-deep: #d98e00;
+  --orange: #ff8a3d;
+  --red: #ff3b5c; /* jaque · frenesí · peligro */
+  --red-deep: #c4123a;
+
+  /* Versiones «r, g, b» para poder usar rgba(var(--cyan-rgb), .4) */
+  --cyan-rgb: 46, 230, 255;
+  --magenta-rgb: 255, 61, 187;
+  --violet-rgb: 139, 92, 255;
+  --lime-rgb: 184, 255, 61;
+  --gold-rgb: 255, 201, 61;
+  --red-rgb: 255, 59, 92;
+
+  /* ── Brillos (box-shadow / text-shadow) ───────────────────────────────── */
+  --glow-cyan: 0 0 6px rgba(var(--cyan-rgb), 0.9), 0 0 22px rgba(var(--cyan-rgb), 0.45);
+  --glow-magenta: 0 0 6px rgba(var(--magenta-rgb), 0.9), 0 0 22px rgba(var(--magenta-rgb), 0.45);
+  --glow-violet: 0 0 6px rgba(var(--violet-rgb), 0.9), 0 0 22px rgba(var(--violet-rgb), 0.45);
+  --glow-lime: 0 0 6px rgba(var(--lime-rgb), 0.9), 0 0 22px rgba(var(--lime-rgb), 0.45);
+  --glow-gold: 0 0 6px rgba(var(--gold-rgb), 0.9), 0 0 22px rgba(var(--gold-rgb), 0.45);
+  --glow-red: 0 0 6px rgba(var(--red-rgb), 0.9), 0 0 22px rgba(var(--red-rgb), 0.5);
+
+  /* ── Tablero (tema por defecto «Neón»; los temas sobrescriben estas vars) */
+  --sq-light: #1d2760;
+  --sq-dark: #0e1437;
+  --sq-edge: rgba(var(--cyan-rgb), 0.1);
+  --board-frame: var(--cyan);
+  --board-frame-rgb: var(--cyan-rgb);
+  --piece-w-fill: #eafcff;
+  --piece-w-stroke: var(--cyan);
+  --piece-w-rgb: var(--cyan-rgb);
+  --piece-b-fill: #1a0a2a;
+  --piece-b-stroke: var(--magenta);
+  --piece-b-rgb: var(--magenta-rgb);
+  --hl-last: rgba(var(--gold-rgb), 0.3);
+  --hl-select: rgba(var(--lime-rgb), 0.34);
+  --hl-premove: rgba(var(--violet-rgb), 0.5);
+  --hl-check: rgba(var(--red-rgb), 0.75);
+  --hint: var(--lime);
+
+  /* ── Tipografía ───────────────────────────────────────────────────────── */
+  --font-display: 'Russo One', 'Exo 2 Variable', system-ui, sans-serif;
+  --font-body: 'Exo 2 Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-xs: 0.72rem;
+  --fs-sm: 0.84rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.6rem;
+  --fs-2xl: 2.2rem;
+  --fs-3xl: 3rem;
+
+  /* ── Espaciado y forma ────────────────────────────────────────────────── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  /* ── Movimiento ───────────────────────────────────────────────────────── */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --t-slow: 420ms;
+
+  /* ── Zonas seguras (notch / barra de gestos) ──────────────────────────── */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Ancho máximo del «teléfono» cuando se abre en pantalla grande */
+  --app-max-w: 520px;
+
+  color-scheme: dark;
+}

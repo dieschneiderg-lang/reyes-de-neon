@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-single/
+dev-dist/
+.vite/
+coverage/
+*.log
+.DS_Store
+/tmp/
+/test-results/
+/shots/

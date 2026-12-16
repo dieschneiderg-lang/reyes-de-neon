@@ -1,0 +1,285 @@
+/*
+ * Reyes de Neón — base: reset, fondo de arena y los componentes compartidos
+ * (botones arcade, paneles, chips). Las pantallas añaden su propio CSS encima.
+ */
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg-void);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Es un juego: nada de rebote, zoom ni selección accidental. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+body {
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+svg {
+  display: block;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  /* Fondo de arena: dos focos de neón sobre la noche y una rejilla tenue. */
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(var(--violet-rgb), 0.3), transparent 60%),
+    radial-gradient(90% 50% at 50% 110%, rgba(var(--cyan-rgb), 0.16), transparent 60%),
+    linear-gradient(var(--bg-0), var(--bg-void));
+}
+
+#app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(130, 150, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130, 150, 255, 0.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+}
+
+/* Columna tipo teléfono: en móvil ocupa todo; en escritorio queda centrada. */
+.app-shell {
+  position: relative;
+  width: 100%;
+  max-width: var(--app-max-w);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+/* ── Titulares ──────────────────────────────────────────────────────────── */
+.display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.neon-text-cyan {
+  color: #eaffff;
+  text-shadow: var(--glow-cyan);
+}
+.neon-text-magenta {
+  color: #ffe9f8;
+  text-shadow: var(--glow-magenta);
+}
+.neon-text-gold {
+  color: #fff6d6;
+  text-shadow: var(--glow-gold);
+}
+.neon-text-red {
+  color: #ffe6ea;
+  text-shadow: var(--glow-red);
+}
+
+/* ── Botón arcade ───────────────────────────────────────────────────────── */
+/* Bloque con «canto» inferior que se hunde al pulsar. Variantes por color.   */
+.btn {
+  --btn-top: var(--cyan);
+  --btn-bottom: var(--cyan-deep);
+  --btn-edge: #06637a;
+  --btn-rgb: var(--cyan-rgb);
+  --btn-ink: #03222b;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 52px;
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-md);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--btn-ink);
+  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
+  box-shadow:
+    0 5px 0 var(--btn-edge),
+    0 5px 22px rgba(var(--btn-rgb), 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  transform: translateY(0);
+  transition:
+    transform var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out),
+    filter var(--t-fast);
+}
+.btn:active:not(:disabled),
+.btn.is-pressed {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 var(--btn-edge),
+    0 1px 10px rgba(var(--btn-rgb), 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+.btn:disabled {
+  filter: grayscale(0.85) brightness(0.6);
+  cursor: default;
+}
+.btn--magenta {
+  --btn-top: #ff6bcd;
+  --btn-bottom: var(--magenta-deep);
+  --btn-edge: #7a0a55;
+  --btn-rgb: var(--magenta-rgb);
+  --btn-ink: #fff;
+}
+.btn--gold {
+  --btn-top: #ffe07a;
+  --btn-bottom: var(--gold-deep);
+  --btn-edge: #8a5600;
+  --btn-rgb: var(--gold-rgb);
+  --btn-ink: #3a2300;
+}
+.btn--lime {
+  --btn-top: #d6ff7a;
+  --btn-bottom: var(--lime-deep);
+  --btn-edge: #3f7000;
+  --btn-rgb: var(--lime-rgb);
+  --btn-ink: #1b3000;
+}
+.btn--violet {
+  --btn-top: #a98bff;
+  --btn-bottom: var(--violet-deep);
+  --btn-edge: #36189a;
+  --btn-rgb: var(--violet-rgb);
+  --btn-ink: #fff;
+}
+.btn--red {
+  --btn-top: #ff7088;
+  --btn-bottom: var(--red-deep);
+  --btn-edge: #7a0822;
+  --btn-rgb: var(--red-rgb);
+  --btn-ink: #fff;
+}
+/* Botón secundario: contorno de neón sobre panel oscuro. */
+.btn--ghost {
+  --btn-rgb: var(--violet-rgb);
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
+  box-shadow:
+    0 4px 0 #070a1c,
+    inset 0 0 0 1.5px var(--line-strong);
+}
+.btn--ghost:active:not(:disabled) {
+  box-shadow:
+    0 1px 0 #070a1c,
+    inset 0 0 0 1.5px var(--line-strong);
+}
+.btn--big {
+  min-height: 72px;
+  font-size: var(--fs-xl);
+  border-radius: var(--r-lg);
+}
+.btn--small {
+  min-height: 40px;
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-sm);
+  border-radius: var(--r-sm);
+}
+.btn--block {
+  display: flex;
+  width: 100%;
+}
+
+/* ── Panel ──────────────────────────────────────────────────────────────── */
+.panel {
+  background: linear-gradient(180deg, rgba(27, 35, 80, 0.92), rgba(14, 19, 46, 0.92));
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ── Chip / etiqueta ────────────────────────────────────────────────────── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Utilidades ─────────────────────────────────────────────────────────── */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
