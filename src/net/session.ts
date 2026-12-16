@@ -71,6 +71,8 @@ const MAX_ROOM_CODE_ATTEMPTS = 5;
 const MAX_PENDING_CHANNELS = 4;
 /** Diferencia de reloj por debajo de la cual no merece la pena un `resync`. */
 const CLOCK_TOLERANCE_MS = 1_000;
+/** Lo que aún puede marcar mi reloj cuando al rival ya le consta que se me acabó (tránsito, redondeos). */
+const FLAG_TOLERANCE_MS = 3_000;
 /** Latidos seguidos con el mismo desajuste de estado antes de pedir una resincronización. */
 const DIGEST_REPEATS = 3;
 const SYNC_ASK_MIN_GAP_MS = 5_000;
@@ -502,7 +504,10 @@ export class NetSession {
   /** Te rindes en la partida en curso. */
   resign(): void {
     const g = this.game;
-    if (!g || this.isOver(g)) return;
+    if (!g || g.result) return;
+    // La UI puede haber anotado ya la rendición antes de llamar aquí; cualquier otro final, no.
+    const ui = this.readProvider(g)?.result;
+    if (ui && !(ui.reason === 'resign' && ui.winner === opposite(g.myColor))) return;
     g.result = { winner: opposite(g.myColor), reason: 'resign' };
     g.iResigned = true;
     this.clearDrawOffers(g);
@@ -1079,7 +1084,8 @@ export class NetSession {
     this.deadlineAt = this.now() + NET_TIMING.reconnectWindowMs;
     this.setTimer('deadline', NET_TIMING.reconnectWindowMs, () => this.onDeadline());
     this.setStatus('reconnecting');
-    if (this.current !== 'reconnecting') return;
+    // Un listener de 'status' pudo llamar a leave(): TypeScript no ve ese cambio.
+    if ((this.current as NetStatus) !== 'reconnecting') return;
     if (this.role === 'guest') {
       this.attemptCount = 0;
       this.lastFailure = 'none';
@@ -1203,6 +1209,7 @@ export class NetSession {
         if (this.isOver(g)) return;
         // Conectado y hablando no se puede «abandonar»: esa victoria no se la puede apuntar el rival.
         if (msg.reason === 'abandon' && msg.winner !== g.myColor) return;
+        if (this.implausibleFlag(g, { winner: msg.winner, reason: msg.reason })) return;
         g.result = { winner: msg.winner, reason: msg.reason };
         this.clearDrawOffers(g);
         this.events.emit('gameOver', { result: { winner: msg.winner, reason: msg.reason } });
@@ -1500,7 +1507,7 @@ export class NetSession {
           const state: LocalGameState = {
             gameId: msg.g,
             moves: msg.moves,
-            clocks: msg.clocks,
+            clocks: this.capClocks(adopted, msg.clocks, msg.moves.length),
             running: msg.result ? null : msg.running,
             result: msg.result,
           };
@@ -1522,7 +1529,7 @@ export class NetSession {
     const theirs: LocalGameState = {
       gameId: msg.g,
       moves: msg.moves,
-      clocks: msg.clocks,
+      clocks: this.capTheirClock(g, msg, mine),
       running: msg.running,
       result: this.vetResult(g, msg.result, mine),
     };
@@ -1539,6 +1546,32 @@ export class NetSession {
     this.reconcileOffers(g, msg);
   }
 
+  /** Ningún reloj puede pasar de la base más los incrementos de las jugadas que lleva ese bando. */
+  private capClocks(g: GameCtx, clocks: Record<Color, number>, plies: number): Record<Color, number> {
+    const byWhite = Math.ceil(plies / 2);
+    const byBlack = Math.floor(plies / 2);
+    return {
+      w: Math.min(clocks.w, g.tc.baseMs + g.tc.incMs * byWhite),
+      b: Math.min(clocks.b, g.tc.baseMs + g.tc.incMs * byBlack),
+    };
+  }
+
+  /**
+   * El rival manda en SU reloj, pero no puede regalarse tiempo: como mucho, lo que yo le veía más
+   * el incremento de las jugadas suyas que aún no conocía (y un margen por el tránsito).
+   */
+  private capTheirClock(g: GameCtx, msg: SyncMsg, mine: LocalGameState): Record<Color, number> {
+    const theirColor = opposite(g.myColor);
+    const capped = this.capClocks(g, msg.clocks, msg.moves.length);
+    let unseen = 0;
+    for (let ply = mine.moves.length + 1; ply <= msg.moves.length; ply++) {
+      if ((ply % 2 === 1 ? 'w' : 'b') === theirColor) unseen++;
+    }
+    const limit = mine.clocks[theirColor] + g.tc.incMs * unseen + CLOCK_TOLERANCE_MS;
+    capped[theirColor] = Math.min(capped[theirColor], limit);
+    return capped;
+  }
+
   /**
    * Resultados del rival que la sesión sabe con certeza que no pueden ser: que yo me rendí sin
    * haberme rendido, o unas tablas pactadas sin oferta mía. El resto se acepta (es pegajoso).
@@ -1547,7 +1580,21 @@ export class NetSession {
     if (!result) return null;
     if (result.reason === 'resign' && result.winner !== g.myColor && !g.iResigned) return null;
     if (result.reason === 'agreement' && !g.drawOut && mine.result?.reason !== 'agreement') return null;
+    if (mine.result === null && this.implausibleFlag(g, result)) return null;
     return result;
+  }
+
+  /**
+   * ¿El rival dice que me quedé sin tiempo cuando mi reloj aún tiene de sobra (o ni siquiera me
+   * tocaba)? Se ignora: si de verdad se me acaba, mi propio reloj lo declarará en un momento.
+   */
+  private implausibleFlag(g: GameCtx, result: GameResult): boolean {
+    if (result.reason !== 'timeout' || result.winner === g.myColor) return false;
+    const state = this.localState();
+    const toMove: Color = state.moves.length % 2 === 0 ? 'w' : 'b';
+    if (toMove !== g.myColor) return true;
+    const margin = FLAG_TOLERANCE_MS + (this.rtt ?? 0);
+    return state.clocks[g.myColor] > margin;
   }
 
   private applyAgreed(g: GameCtx, state: LocalGameState): void {

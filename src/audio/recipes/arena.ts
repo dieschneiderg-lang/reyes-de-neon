@@ -58,9 +58,9 @@ export const ARENA = {
   },
   /** Destello: cinco chispas que suben, con eco. */
   sparkle: (k) => {
-    const fx = k.echo(0.11, 0.35, 0.35, 6000);
+    const fx = k.echo(0.08, 0.28, 0.3, 6000);
     ['D6', 'F#6', 'A6', 'D7', 'F#7'].forEach((note, i) => {
-      k.bell(i * 0.055, hz(note), 0.18, 0.24, 2, 1.4, fx);
+      k.bell(i * 0.05, hz(note), 0.14, 0.24, 2, 1.4, fx);
     });
   },
   /** Escáner de rayos X: barrido ascendente con zumbido de datos y «bip» final. */
@@ -92,9 +92,9 @@ export const ARENA = {
     k.tone({ f: [[0, 300], [0.42, 1180]], dur: 0.48, gain: 0.3, vib: { rate: 9, cents: 18 }, pts: [[0.8, 1]] });
     k.tone({ type: 'triangle', f: [[0, 600], [0.42, 2360]], dur: 0.48, gain: 0.1, pts: [[0.85, 1]] });
     k.noise({ dur: 0.48, gain: 0.3, bp: [[0, 1000], [0.42, 7000]], q: 3, pts: [[0.9, 1]] });
-    const fx = k.echo(0.14, 0.4, 0.35, 5000);
+    const fx = k.echo(0.12, 0.3, 0.3, 5000);
     ['D5', 'F#5', 'A5', 'D6'].forEach((note, i) => {
-      k.bell(0.44 + i * 0.012, hz(note), 0.8, 0.2, 2, 1.8, fx);
+      k.bell(0.44 + i * 0.012, hz(note), 0.6, 0.2, 2, 1.8, fx);
     });
     ['A6', 'D7', 'F#7'].forEach((note, i) => {
       k.bell(0.56 + i * 0.08, hz(note), 0.2, 0.1, 2, 1.2, fx);

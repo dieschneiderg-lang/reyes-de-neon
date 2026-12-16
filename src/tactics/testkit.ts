@@ -7,6 +7,8 @@ import type { Move } from 'chess.js';
 import type { TacticEvent, TacticId } from '../shared/tactics';
 import type { Color, GameResult, MoveRecord, PromotionPiece, Square } from '../shared/types';
 import { START_FEN } from '../shared/types';
+import { genLegal, parseFen, seeOfMove, SQUARE_NAMES, PAWN } from './board';
+import type { Mv } from './board';
 import { detectTactics } from './index';
 import type { TacticContext } from './index';
 
@@ -56,6 +58,8 @@ export interface Step {
   move: MoveRecord;
   events: TacticEvent[];
   ids: TacticId[];
+  /** Milisegundos que tardó detectTactics en esta jugada. */
+  ms: number;
 }
 
 function plyOfFen(fen: string): number {
@@ -86,8 +90,10 @@ export function play(fen: string, moves: readonly string[]): Step[] {
     ply++;
     const move = toRecord(chess, mv, ply);
     const ctx: TacticContext = { fenBefore, move, history: history.slice(), result: resultOf(chess) };
+    const t0 = performance.now();
     const events = detectTactics(ctx);
-    steps.push({ ctx, move, events, ids: events.map((e) => e.id) });
+    const ms = performance.now() - t0;
+    steps.push({ ctx, move, events, ids: events.map((e) => e.id), ms });
     history.push(move);
   }
   return steps;
@@ -122,4 +128,60 @@ export function eventOf(step: Step, id: TacticId): TacticEvent {
   const event = step.events.find((e) => e.id === id);
   if (!event) throw new Error(`No se detectó «${id}» en ${step.move.san}; hubo: [${step.ids.join(', ')}]`);
   return event;
+}
+
+// ── Partidas sintéticas para pruebas de propiedad y auditoría ────────────────
+
+/** Generador pseudoaleatorio con semilla (mulberry32): partidas reproducibles. */
+export function rng(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(t ^ (t >>> 15), 1 | t);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const PROMO_CHAR = ['', '', 'n', 'b', 'r', 'q'];
+
+function mvToUci(mv: Mv): string {
+  return SQUARE_NAMES[mv.from] + SQUARE_NAMES[mv.to] + PROMO_CHAR[mv.promo];
+}
+
+/**
+ * Elige jugada. 'random': al azar puro. 'greedy': jugadas «razonables» (no regala material
+ * según SEE, captura lo que gana, a veces da jaque), con ruido para que haya variedad y errores.
+ */
+function pickMove(fen: string, mode: 'random' | 'greedy', rand: () => number): string {
+  const b = parseFen(fen);
+  const moves = genLegal(b);
+  if (mode === 'random' || rand() < 0.12) {
+    const mv = moves[Math.floor(rand() * moves.length)];
+    return mvToUci(mv);
+  }
+  let best = moves[0];
+  let bestScore = -Infinity;
+  for (const mv of moves) {
+    let score = seeOfMove(b, mv) * 10 + rand() * 6;
+    if (mv.piece === PAWN) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = mv;
+    }
+  }
+  return mvToUci(best);
+}
+
+/** Juega una partida entera (hasta el final o `maxPlies`) y devuelve lo detectado en cada jugada. */
+export function syntheticGame(seed: number, mode: 'random' | 'greedy', maxPlies = 300): Step[] {
+  const rand = rng(seed);
+  const chess = new Chess();
+  const moves: string[] = [];
+  while (!chess.isGameOver() && moves.length < maxPlies) {
+    const uci = pickMove(chess.fen(), mode, rand);
+    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    moves.push(uci);
+  }
+  return play(START_FEN, moves);
 }

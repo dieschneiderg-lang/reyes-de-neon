@@ -137,7 +137,8 @@ export function detectLines(a: Analysis, usedLines: Set<number>): { events: Tact
     const front = typeOf(sq[p1]);
     const back = typeOf(sq[p2]);
     const isAbsolutePin = front !== KING && back === KING;
-    const isSkewer = front === KING || VAL[front] > VAL[back];
+    // Pincho: lo de detrás tiene que ser una pieza (un peón detrás no merece la fiesta).
+    const isSkewer = (front === KING || VAL[front] > VAL[back]) && back !== PAWN && back !== KING;
     const isRelativePin = !isAbsolutePin && !isSkewer && VAL[back] > VAL[front];
     if (!isAbsolutePin && !isSkewer && !isRelativePin) continue;
     if (sameLineBefore(a, hit)) continue;
@@ -201,7 +202,8 @@ export function detectLines(a: Analysis, usedLines: Set<number>): { events: Tact
     const mid = sq[p1];
     if (sideOf(mid) === me) {
       // Otra pieza propia que recorre la misma línea delante: eso es una batería, no rayos X.
-      if (slidesAlong(typeOf(mid), dir)) continue;
+      // Y «ver a través» del propio rey no tiene ninguna gracia.
+      if (slidesAlong(typeOf(mid), dir) || typeOf(mid) === KING) continue;
     } else {
       // El rey en medio es un jaque; una pieza que mira de vuelta a S es un cara a cara.
       if (typeOf(mid) === KING || attacksSquare(after, p1, s)) continue;

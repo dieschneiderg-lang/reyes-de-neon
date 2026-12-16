@@ -89,9 +89,8 @@ export const INTERFACE = {
   },
   /** Premovimiento armado: dos tics de pestillo, muy discretos. */
   'premove-set': (k) => {
-    const fx = k.echo(0.07, 0.25, 0.25, 5000);
-    k.tone({ f: 1320, dur: 0.03, gain: 0.32, to: fx });
-    k.tone({ f: 1980, at: 0.055, dur: 0.04, gain: 0.36, to: fx });
+    k.tone({ f: 1320, dur: 0.03, gain: 0.32 });
+    k.tone({ f: 1980, at: 0.05, dur: 0.045, gain: 0.36 });
   },
   /** Premovimiento disparado: cremallera rapidísima con tope. */
   'premove-fire': (k) => {

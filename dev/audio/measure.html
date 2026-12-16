@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Medición de audio</title></head>
+<body>
+<script type="module">
+  import { SFX_IDS } from '/src/shared/sfx.ts';
+  import { renderSfxOffline, renderMusicOffline } from '/src/audio/index.ts';
+  import { SONGS, SONG_MOODS, stepSeconds, STEPS_PER_BAR } from '/src/audio/music/songs.ts';
+  import { analyze, correlation, trimStart, toMono, rhythm } from '/dev/audio/analysis.ts';
+
+  const SR = 44100;
+
+  /** Renderiza todo y devuelve solo números (nada de buffers: viajan mal hasta Node). */
+  window.measureAll = async (dynamics = true) => {
+    const sfx = [];
+    const monos = [];
+    for (const id of SFX_IDS) {
+      const buf = await renderSfxOffline(id, SR, { dynamics });
+      const ch = [buf.getChannelData(0), buf.getChannelData(1)];
+      sfx.push({ id, ...analyze(ch, SR), rmsDb: analyze(ch, SR).rmsDb });
+      monos.push(trimStart(toMono(ch), SR));
+    }
+    // Pares casi idénticos.
+    const similar = [];
+    for (let i = 0; i < monos.length; i++) {
+      for (let j = i + 1; j < monos.length; j++) {
+        const r = correlation(monos[i], monos[j], SR);
+        if (Math.abs(r) > 0.9) similar.push({ a: SFX_IDS[i], b: SFX_IDS[j], r });
+      }
+    }
+    const music = [];
+    for (const mood of SONG_MOODS) {
+      const song = SONGS[mood];
+      const bars = song.oneShot ? song.bars : 16;
+      const buf = await renderMusicOffline(mood, SR, { bars, dynamics });
+      const ch = [buf.getChannelData(0), buf.getChannelData(1)];
+      const barSec = STEPS_PER_BAR * stepSeconds(song);
+      const st = analyze(ch, SR);
+      const rh = rhythm(toMono(ch), SR, barSec, 0.05, 0.05 + bars * barSec);
+      music.push({ mood, bpm: song.bpm, bars, seconds: buf.duration, ...st, ...rh });
+    }
+    return { sfx, similar, music };
+  };
+  window.measureReady = true;
+</script>
+</body>
+</html>

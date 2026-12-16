@@ -169,6 +169,16 @@ export function detectAttacks(a: Analysis): AttackResult {
         }),
       );
       if (pair.some((t) => t.gain === KING_GAIN)) kingTargeted = true;
+      // Lo más específico gana: si las dos amenazas son descubiertas, el ataque doble ya lo
+      // cuenta todo y no se repite cada descubierta por separado.
+      if (pair.every((t) => t.attacker !== to)) {
+        for (let i = events.length - 1; i >= 0; i--) {
+          const e = events[i];
+          if (e.id === 'ataque-descubierto' && pair.some((t) => a.name(t.attacker) === e.actor && a.name(t.target) === e.targets[0])) {
+            events.splice(i, 1);
+          }
+        }
+      }
     }
   }
 

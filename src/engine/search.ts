@@ -247,7 +247,8 @@ export class Searcher {
       bestScore = score;
       depthDone = depth;
 
-      if (n === 1) break; // jugada única: no hay nada que pensar
+      // Jugada única: no hay nada que decidir, pero se mira un poco para que la puntuación informada sea fiable.
+      if (n === 1 && depth >= 6) break;
       const absScore = bestScore < 0 ? -bestScore : bestScore;
       if (absScore > MATE_BOUND && depth >= MATE - absScore + 2) break; // mate ya confirmado
       const elapsed = this.elapsed();
@@ -285,8 +286,10 @@ export class Searcher {
       this.checkerSqs[1] = b.checkerSq;
       const nd = depth - 1 + (childCheckers ? 1 : 0);
       // El sesgo desplaza la ventana: score = -hijo + bias.
-      const a = alpha - bias;
-      const bt = beta - bias;
+      // Las puntuaciones de mate no llevan sesgo: su ventana tampoco se desplaza (si se desplazara,
+      // la poda por distancia al mate devolvería un «mate» falso en una ventana fuera de rango).
+      const a = alpha > MATE_BOUND || alpha < -MATE_BOUND ? alpha : alpha - bias;
+      const bt = beta > MATE_BOUND || beta < -MATE_BOUND ? beta : beta - bias;
       let s: number;
       if (i === 0) {
         s = -this.search(nd, -bt, -a, 1, true);
@@ -429,6 +432,8 @@ export class Searcher {
     const k1 = this.killers[ply * 2];
     const k2 = this.killers[ply * 2 + 1];
     const canExtend = ply < this.rootDepth * 2;
+    // Con una ventana de mate no se poda ni se reduce: hay que encontrar el mate MÁS CORTO.
+    const mateWindow = alpha > MATE_BOUND || beta < -MATE_BOUND;
     const lmpLimit = depth <= 5 ? (improving ? LMP_IMPROVING[depth] : LMP_NOT_IMPROVING[depth]) : 1 << 30;
 
     for (let i = 0; i < n; i++) {
@@ -454,7 +459,7 @@ export class Searcher {
       const isQuiet = (m & TACTICAL_MASK) === 0;
 
       // Podas a poca profundidad (nunca la primera jugada ni si nos están dando mate).
-      if (!isPV && !inCheck && legal > 1 && best > -MATE_BOUND) {
+      if (!isPV && !inCheck && legal > 1 && best > -MATE_BOUND && !mateWindow) {
         if (isQuiet) {
           if (quiets >= lmpLimit) continue;
           if (depth <= 6 && staticEval + 90 + 85 * depth <= alpha) continue;
@@ -476,7 +481,7 @@ export class Searcher {
         s = -this.search(nd, -beta, -alpha, ply + 1, true);
       } else {
         let r = 0;
-        if (depth >= 3 && legal > (isPV ? 3 : 1) && isQuiet && !inCheck && childCheckers === 0) {
+        if (!mateWindow && depth >= 3 && legal > (isPV ? 3 : 1) && isQuiet && !inCheck && childCheckers === 0) {
           r = LMR[(depth > 63 ? 63 : depth) * 64 + (legal > 63 ? 63 : legal)];
           if (isPV) r--;
           if (m === k1 || m === k2) r--;

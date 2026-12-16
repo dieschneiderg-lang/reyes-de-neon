@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dev · Motor del bot</title>
+    <style>
+      body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #111; color: #ddd; }
+      button, select { font: inherit; margin: 4px 4px 4px 0; }
+      pre { background: #000; padding: 8px; white-space: pre-wrap; min-height: 6em; }
+    </style>
+  </head>
+  <body>
+    <h1>Motor del bot (Worker real)</h1>
+    <label>Nivel
+      <select id="level">
+        <option value="1">1 Peón</option>
+        <option value="2">2 Caballo</option>
+        <option value="3">3 Torre</option>
+        <option value="4" selected>4 Rey</option>
+      </select>
+    </label>
+    <button id="think">Pensar (e2e4 e7e5)</button>
+    <button id="long">Pensar largo + cancelar a los 150 ms</button>
+    <pre id="out">listo</pre>
+    <script type="module" src="./engine/main.ts"></script>
+  </body>
+</html>

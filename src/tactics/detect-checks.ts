@@ -19,6 +19,7 @@ import {
   lineDir,
   parseFen,
   rankOf,
+  seeOfMove,
   sideOf,
   sqIndex,
   typeOf,
@@ -231,8 +232,12 @@ function isIntermediateCheck(a: Analysis): boolean {
   if (!lastMove || !lastMove.captured || lastMove.color === a.move.color) return false;
   const x = sqIndex(lastMove.to);
   if (x < 0 || x === a.to) return false;
+  // La recaptura tenía que ser lo natural: posible y sin perder material (si recapturar
+  // costaba caro, el jaque no es «intermedio», es otra cosa).
   const legal = genLegal(a.before);
-  for (let i = 0; i < legal.length; i++) if (legal[i].to === x && legal[i].captured !== 0) return true;
+  for (let i = 0; i < legal.length; i++) {
+    if (legal[i].to === x && legal[i].captured !== 0 && seeOfMove(a.before, legal[i]) >= 0) return true;
+  }
   return false;
 }
 

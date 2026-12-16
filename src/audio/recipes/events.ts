@@ -66,7 +66,7 @@ export const EVENTS = {
   },
   /** Estilo: arpa que barre un acorde de novena, con clase. */
   'tactic-estilo': (k) => {
-    const fx = k.echo(0.13, 0.3, 0.3, 4000);
+    const fx = k.echo(0.1, 0.22, 0.28, 4000);
     ['D5', 'F5', 'A5', 'C6', 'E6'].forEach((note, i) => {
       const at = i * 0.04;
       k.tone({ type: 'triangle', at, f: hz(note), dur: 0.24, gain: 0.24, to: fx, lp: [[0, 5000], [0.2, 1500]], floor: 0.02 });
@@ -131,16 +131,16 @@ export const EVENTS = {
    * armonizado en terceras, con timbal, platillo y dos chispas finales. Melodía propia.
    */
   victory: (k) => {
-    const fx = k.echo(0.17, 0.3, 0.22, 3500);
-    const lead: [number, string, number][] = [[0, 'A4', 0.13], [0.14, 'D5', 0.13], [0.28, 'F#5', 0.13], [0.42, 'A5', 0.44], [0.9, 'B5', 0.17], [1.08, 'D6', 0.98]];
+    const fx = k.echo(0.15, 0.22, 0.22, 3500);
+    const lead: [number, string, number][] = [[0, 'A4', 0.13], [0.14, 'D5', 0.13], [0.28, 'F#5', 0.13], [0.42, 'A5', 0.44], [0.9, 'B5', 0.17], [1.08, 'D6', 0.85]];
     for (const [at, note, dur] of lead) brass(k, at, note, dur, 0.2, fx);
-    const harmony: [number, string, number][] = [[0.42, 'F#5', 0.44], [0.9, 'G5', 0.17], [1.08, 'A5', 0.98], [1.08, 'F#5', 0.98]];
+    const harmony: [number, string, number][] = [[0.42, 'F#5', 0.44], [0.9, 'G5', 0.17], [1.08, 'A5', 0.85], [1.08, 'F#5', 0.85]];
     for (const [at, note, dur] of harmony) brass(k, at, note, dur, 0.11, fx);
-    const low: [number, string, number][] = [[0.42, 'D3', 0.44], [0.9, 'G3', 0.17], [1.08, 'D3', 0.98]];
+    const low: [number, string, number][] = [[0.42, 'D3', 0.44], [0.9, 'G3', 0.17], [1.08, 'D3', 0.85]];
     for (const [at, note, dur] of low) brass(k, at, note, dur, 0.16);
     k.thump(0.42, 120, 62, 0.22, 0.5);
     k.thump(1.08, 110, 52, 0.4, 0.7);
-    k.noise({ at: 1.08, dur: 0.85, gain: 0.13, hp: 6000, floor: 0.02 });
+    k.noise({ at: 1.08, dur: 0.7, gain: 0.13, hp: 6000, floor: 0.02 });
     k.bell(1.22, hz('A6'), 0.3, 0.1, 2, 1.4, fx);
     k.bell(1.34, hz('D7'), 0.45, 0.1, 2, 1.4, fx);
   },

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dev · net</title>
+  </head>
+  <body>
+    <h1>Prueba de red (NetSession)</h1>
+    <p>
+      Para usar el PeerServer local: <code>?peerHost=localhost&amp;peerPort=9184&amp;peerPath=/&amp;peerSecure=0</code>.
+      Sin parámetros usa la nube pública de PeerJS.
+    </p>
+    <p>
+      <button id="create">Crear sala</button>
+      <input id="code" placeholder="Código" size="8" />
+      <button id="join">Unirse</button>
+      <button id="leave">Salir</button>
+    </p>
+    <p>
+      <input id="uci" placeholder="e2e4" size="6" />
+      <button id="move">Jugar</button>
+      <button id="emote">Emote gg</button>
+      <button id="resign">Rendirse</button>
+      <button id="draw">Ofrecer tablas</button>
+      <button id="rematch">Revancha</button>
+    </p>
+    <p id="link"></p>
+    <pre id="state"></pre>
+    <pre id="log"></pre>
+    <script type="module" src="./net/main.ts"></script>
+  </body>
+</html>

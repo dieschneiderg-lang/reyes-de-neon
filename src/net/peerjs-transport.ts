@@ -51,12 +51,11 @@ const MAX_INCOMING_PENDING = 8;
 
 /** ¿Hay WebRTC con canales de datos en este navegador? */
 export function isOnlineSupported(): boolean {
-  const g = globalThis as { RTCPeerConnection?: { prototype?: { createDataChannel?: unknown } }; WebSocket?: unknown };
-  return (
-    typeof g.RTCPeerConnection === 'function' &&
-    typeof g.RTCPeerConnection.prototype?.createDataChannel === 'function' &&
-    typeof g.WebSocket === 'function'
-  );
+  const g = globalThis as { RTCPeerConnection?: unknown; WebSocket?: unknown };
+  const ctor = g.RTCPeerConnection;
+  if (typeof ctor !== 'function') return false;
+  const proto = (ctor as { prototype?: { createDataChannel?: unknown } }).prototype;
+  return typeof proto?.createDataChannel === 'function' && typeof g.WebSocket === 'function';
 }
 
 /**
@@ -129,7 +128,11 @@ class PeerChannel implements Channel {
   readonly events = new Emitter<ChannelEvents>();
   private closed = false;
 
-  constructor(private readonly conn: DataConnection) {
+  constructor(
+    private readonly conn: DataConnection,
+    /** Avisa al transporte de que el canal ya no cuenta (cerrado por nosotros o por el otro lado). */
+    private readonly onDispose: () => void,
+  ) {
     conn.on('data', (raw) => {
       if (this.closed) return;
       const value = decodeFrame(raw);
@@ -163,12 +166,14 @@ class PeerChannel implements Channel {
     if (this.closed) return;
     this.closed = true;
     safeClose(this.conn);
+    this.onDispose();
   }
 
   private lost(): void {
     if (this.closed) return;
     this.closed = true;
     safeClose(this.conn);
+    this.onDispose();
     this.events.emit('close', {});
   }
 }
@@ -408,9 +413,8 @@ export class PeerJsTransport implements Transport {
   }
 
   private announce(conn: DataConnection, incoming: boolean): void {
-    const channel = new PeerChannel(conn);
+    const channel: PeerChannel = new PeerChannel(conn, () => this.channels.delete(channel));
     this.channels.add(channel);
-    channel.events.on('close', () => this.channels.delete(channel));
     this.events.emit('channel', { channel, incoming });
   }
 

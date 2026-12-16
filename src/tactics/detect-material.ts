@@ -17,7 +17,6 @@ import {
   boardAfter,
   directlyDefended,
   genLegal,
-  hasCheckingMove,
   inCheck,
   inKingZone,
   mateInOne,
@@ -160,16 +159,55 @@ function capturerSquares(a: Analysis, offers: Offer[]): number[] {
   return a.byValue(set);
 }
 
+/**
+ * ¿Mate en dos a base de jaques para el bando al que le toca? (Cada jugada propia es jaque y,
+ * responda lo que responda el rival, hay mate en una.) Solo se usa tras aceptar un sacrificio.
+ */
+function mateInTwoByChecks(b: Board): boolean {
+  const side = b.turn;
+  const opp: Side = side === 0 ? 1 : 0;
+  const moves = genLegal(b);
+  for (let i = 0; i < moves.length; i++) {
+    const b2 = boardAfter(b, moves[i]);
+    if (!inCheck(b2, opp)) continue;
+    const replies = genLegal(b2);
+    if (replies.length === 0) return true;
+    let all = true;
+    for (let j = 0; j < replies.length && all; j++) {
+      if (mateInOne(boardAfter(b2, replies[j])) === null) all = false;
+    }
+    if (all) return true;
+  }
+  return false;
+}
+
+/** ¿Le queda a `side` material de ataque: dama y al menos otra pieza que no sea peón? */
+function attackForce(b: Board, side: Side): boolean {
+  let queen = false;
+  let others = 0;
+  for (let s = 0; s < 64; s++) {
+    const p = b.sq[s];
+    if (p === 0 || sideOf(p) !== side) continue;
+    const t = typeOf(p);
+    if (t === QUEEN) queen = true;
+    else if (t >= KNIGHT && t <= ROOK) others++;
+  }
+  return queen && others >= 2;
+}
+
 function sacrificeEvent(a: Analysis, offers: Offer[]): TacticEvent | null {
   const { move, me, opp } = a;
   if (move.promotion || move.piece === 'p' || move.piece === 'k') return null;
   const good = offers.filter((o) => o.net >= 2);
   if (good.length === 0) return null;
 
-  // Indicios de que va en serio, mirando una jugada por delante tras cada forma de aceptar.
+  // Indicios de que va en serio, mirando por delante tras cada forma de aceptar:
+  // mate en una, recuperar más de lo entregado o, si la jugada da jaque, mate en dos a jaques.
+  const givesCheck = a.checkers.length > 0;
+  const took = move.captured ? VAL[CODE[move.captured]] : 0;
   let mateFollows = true;
   let regains = true;
-  let keepsChecking = true;
+  let checkingMate = givesCheck;
   let beforeBest = -1;
   for (const o of good) {
     const nb = boardAfter(a.after, o.mv);
@@ -177,18 +215,23 @@ function sacrificeEvent(a: Analysis, offers: Offer[]): TacticEvent | null {
     mateFollows = false;
     if (regains) {
       if (beforeBest < 0) beforeBest = bestCaptureAnywhere(a.before, me);
+      // Cuenta completa: lo que capturó la jugada + lo que gano ahora − lo que se llevó el rival.
       const g = bestCaptureAnywhere(nb, me);
-      if (!(g > o.net && g > beforeBest)) regains = false;
+      if (!(g > beforeBest && took + g - materialOf(o.mv) > 0)) regains = false;
     }
-    if (keepsChecking && !hasCheckingMove(nb)) keepsChecking = false;
+    if (checkingMate && !mateInTwoByChecks(nb)) checkingMate = false;
+    if (!regains && !checkingMate) break;
   }
-  const givesCheck = a.checkers.length > 0;
-  const nearKing = Boolean(move.captured) && inKingZone(a.to, a.oppKing, opp);
-  if (!(mateFollows || regains || nearKing || (givesCheck && keepsChecking))) return null;
+  // Capturar algo pegado al rey (el clásico alfil a h7): pinta de ataque, salvo que sea la dama
+  // la que se entrega sin nada más (eso suele ser un despiste).
+  // Y solo con fuerzas de ataque de verdad: la dama propia en juego y algo más (en un final no hay «ataque al rey»).
+  const nearKing =
+    Boolean(move.captured) && move.piece !== 'q' && inKingZone(a.to, a.oppKing, opp) && attackForce(a.after, me);
+  if (!(mateFollows || regains || checkingMate || nearKing)) return null;
 
   const fields = { actor: a.to, targets: capturerSquares(a, good) };
   if (move.piece === 'q') return a.event('sacrificio-dama', 5, fields);
-  return a.event('sacrificio', mateFollows ? 5 : 4, fields);
+  return a.event('sacrificio', mateFollows || checkingMate ? 5 : 4, fields);
 }
 
 function deflectionEvent(a: Analysis, offers: Offer[]): TacticEvent | null {
@@ -230,14 +273,29 @@ const PUNISH_MATE = 2;
  * Tras aceptar el ofrecimiento (posición `nb`, mueve quien ofreció): ¿hay mate en una, o un
  * jaque o tenedor que, responda el rival lo que responda, gana más de lo entregado?
  */
-function punishment(a: Analysis, nb: Board, given: number): number {
-  const { me, opp } = a;
+function punishment(a: Analysis, nb: Board, given: number, beforeBest: number): number {
+  const { me, opp, to } = a;
   if (mateInOne(nb) !== null) return PUNISH_MATE;
+  const lured = nb.sq[to];
+  const luredKing = typeOf(lured) === KING;
+  // El castigo tiene que venir del jaque o del tenedor: si ya había algo así de jugoso para
+  // capturar sin más (antes de la jugada, o nada más aceptar), no es mérito del señuelo.
+  const loose = Math.max(beforeBest, bestCaptureAnywhere(nb, me));
+  const floor = Math.max(given, loose === 0 ? 0 : loose + 1);
   const moves = genLegal(nb);
   for (let i = 0; i < moves.length; i++) {
     const m2 = moves[i];
     const b2 = boardAfter(nb, m2);
-    if (!inCheck(b2, opp) && a.realThreatsFrom(b2, m2.to).length < 2) continue;
+    // Y tiene que aprovechar dónde ha quedado la pieza atraída: jaque a ese rey, o un
+    // ataque doble que incluye a esa dama.
+    const checks = inCheck(b2, opp);
+    if (luredKing) {
+      if (!checks) continue;
+    } else {
+      const threats = a.realThreatsFrom(b2, m2.to);
+      if (!threats.some((t) => t.target === to)) continue;
+      if (!checks && threats.length < 2) continue;
+    }
     const replies = genLegal(b2);
     if (replies.length === 0) continue;
     const base = materialOf(m2);
@@ -247,10 +305,10 @@ function punishment(a: Analysis, nb: Board, given: number): number {
       const g = base - materialOf(replies[j]) + bestCaptureAnywhere(b3, me);
       if (g < worst) {
         worst = g;
-        if (worst <= given) break;
+        if (worst <= floor) break;
       }
     }
-    if (worst > given) return PUNISH_MATERIAL;
+    if (worst > floor) return PUNISH_MATERIAL;
   }
   return PUNISH_NONE;
 }
@@ -265,8 +323,9 @@ function attractionEvent(a: Analysis, offers: Offer[]): TacticEvent | null {
   const good = offers.filter((o) => o.net >= 1);
   if (good.length === 0) return null;
   let allMate = true;
+  const beforeBest = bestCaptureAnywhere(a.before, a.me);
   for (const o of good) {
-    const result = punishment(a, boardAfter(after, o.mv), o.net);
+    const result = punishment(a, boardAfter(after, o.mv), o.net, beforeBest);
     if (result === PUNISH_NONE) return null;
     if (result !== PUNISH_MATE) allMate = false;
   }

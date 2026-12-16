@@ -29,7 +29,7 @@ export class Deck {
   private readonly ctx: BaseAudioContext;
   private readonly nodes: AudioNode[] = [];
   private readonly sources: AudioScheduledSourceNode[] = [];
-  private readonly kicks = new Set<OscillatorNode>();
+  private readonly kicks = new Map<OscillatorNode, GainNode>();
 
   private readonly mix: GainNode;
   private readonly fadeInGain: GainNode;
@@ -231,13 +231,17 @@ export class Deck {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const src of [...this.sources, ...this.kicks]) {
+    for (const src of [...this.sources, ...this.kicks.keys()]) {
       src.onended = null;
       try {
         src.stop();
       } catch {
         // Ya estaba parada.
       }
+    }
+    for (const [osc, amp] of this.kicks) {
+      osc.disconnect();
+      amp.disconnect();
     }
     this.kicks.clear();
     for (const node of this.nodes) {
@@ -319,7 +323,7 @@ export class Deck {
     amp.connect(this.drums);
     osc.start(t);
     osc.stop(t + 0.24);
-    this.kicks.add(osc);
+    this.kicks.set(osc, amp);
     osc.onended = () => {
       this.kicks.delete(osc);
       osc.disconnect();
