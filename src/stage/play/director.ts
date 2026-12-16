@@ -26,7 +26,7 @@ import { inOutCubic, inOutQuad, inOutSine, linear, outQuart, type Easing } from 
 import { Timeline, type Scheduler, type TimelineHandle } from '../time/timeline';
 import { clamp, lerp } from '../util/math';
 import { choreographyFor, type ChoreoContext, type MoveTimes } from './choreography';
-import type { Entity, World } from './world';
+import { defaultFacing, type Entity, type World } from './world';
 import type { TravelStyle } from '../../shared/characters';
 
 export interface DirectorDeps {
@@ -223,9 +223,13 @@ export class MoveDirector {
       victim.facing = this.facingToward(victim.bx, mover.bx, victim.facing);
     });
     if (d > 0.8) {
-      const gap = 0.6;
-      px = v.bx + ((mover.bx - v.bx) / d) * gap;
-      py = v.by + ((mover.by - v.by) / d) * gap;
+      // Se planta AL LADO de la víctima (misma fila de pantalla), por el lado desde el que llega:
+      // en tres cuartos, así se encaran de frente y no se tapan.
+      const o = this.deps.world.orientation;
+      const du = boardToScreenX(mover.bx, o) - boardToScreenX(v.bx, o);
+      const side = Math.abs(du) > 0.05 ? Math.sign(du) : -defaultFacing(mover.color, o);
+      px = v.bx + side * 0.62 * (o === 'w' ? 1 : -1);
+      py = v.by;
       tA = this.travel(tl, 0, mover, px, py, info.travel, clamp(110 + 12 * d, 130, 190), { land: false });
     }
     const attack = clipOf(mover.puppet.rig, 'attack');

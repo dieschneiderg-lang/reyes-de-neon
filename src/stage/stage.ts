@@ -29,6 +29,7 @@ import { MoveDirector } from './play/director';
 import { defaultFacing, World, type Entity } from './play/world';
 import { resolvePalette } from './rig/palette';
 import { drawPuppet } from './rig/render';
+import { rigBounds } from './rig/bounds';
 import { outBack, outCubic } from './time/easing';
 import { Scheduler, Timeline, type TimelineHandle } from './time/timeline';
 import { BLACK, mix } from './util/color';
@@ -71,6 +72,27 @@ const DRAG_LIFT_MOUSE = 0.18;
 const DRAG_SCALE = 1.18;
 const MAX_DT = 50;
 
+const SPRITE_REFRESH_MS = 400;
+/** Máximo de sprites que se rehacen por fotograma (evita picos). */
+const SPRITE_BUDGET = 3;
+
+interface Sprite {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  /** px de dispositivo por unidad de rig. */
+  scale: number;
+  /** El espejo va horneado: un sprite por orientación. */
+  facing: 1 | -1;
+  /** Posición de los pies dentro del sprite (px). */
+  ox: number;
+  oy: number;
+  next: number;
+  puppet: unknown;
+  pal: readonly string[] | null;
+  halos: boolean;
+  lastFrame: number;
+}
+
 export class Stage {
   readonly events = new Emitter<StageEvents>();
 
@@ -107,6 +129,11 @@ export class Stage {
   private destroyed = false;
   private paused = false;
   private sorted: Entity[] = [];
+  private readonly sprites = new WeakMap<Entity, Sprite>();
+  private frameNo = 0;
+  private spriteBudget = 0;
+  private readonly shadowCanvas = document.createElement('canvas');
+  private shadowKey = '';
   private readonly uiTweens = new Map<Entity, TimelineHandle>();
   private drag: { entity: Entity; touch: boolean; x: number; y: number } | null = null;
   private pointerRect: DOMRect | null = null;
@@ -150,6 +177,14 @@ export class Stage {
 
     this.director = new MoveDirector({ world: this.world, fx: this.fxLayer, camera: this.camera, scheduler: this.scheduler });
     this.fxLayer.onBanner = (text, o) => this.banner.show(text, o);
+    // Eventos de clip → detalles: polvo al pisar o aterrizar, chispas al reventar.
+    this.world.onEvent = (e, name) => {
+      if (this.frozen || e.alpha < 0.3) return;
+      const at = { bx: e.bx, by: e.by, h: FEET_H };
+      const side = this.theme.sides[e.color];
+      if (name === 'step' || name === 'land') this.fxLayer.dust(at, side.bodyDark, name === 'land' ? 6 : 3);
+      else if (name === 'pop') this.fxLayer.sparkle({ bx: e.bx, by: e.by, h: FEET_H + 0.4 }, side.accent, 8);
+    };
     this.input = new InteractionController({
       squareAt: (x, y) => this.view.squareAt(x, y),
       pieceAt: (sq) => {
@@ -272,7 +307,7 @@ export class Stage {
    * la anterior salta a su estado final. La promesa se resuelve al terminar o saltarse.
    */
   playMove(record: MoveRecord, tactics?: TacticEvent[], opts?: { instant?: boolean }): Promise<void> {
-    this.frozen = null;
+    if (this.frozen) this.freezeClip(null);
     this.cancelUiTweens();
     if (this.drag) {
       const sq = this.drag.entity.square;
@@ -305,7 +340,7 @@ export class Stage {
    * bucle pasan a ser el de fondo; el resto se reproduce una vez. Útil para celebraciones y pruebas.
    */
   playClip(clip: ClipName, filter: { color?: Color; squares?: Square[] } = {}): void {
-    this.frozen = null;
+    if (this.frozen) this.freezeClip(null);
     for (const e of this.world.entities) {
       if (!e.square || (filter.color && e.color !== filter.color) || (filter.squares && !filter.squares.includes(e.square))) continue;
       const def = e.puppet.rig.def.clips[clip];
@@ -449,7 +484,7 @@ export class Stage {
   private get active(): boolean {
     if (this.director.animating || this.scheduler.busy || this.fxLayer.busy || this.camera.busy || this.drag) return true;
     if (this.input.selected || this.highlights.check) return true;
-    for (const e of this.world.entities) if (!e.puppet.calm) return true;
+    for (const e of this.world.entities) if (e.puppet.busy) return true;
     return false;
   }
 
@@ -517,6 +552,8 @@ export class Stage {
   // ── Pintado ───────────────────────────────────────────────────────────────
 
   private render(): void {
+    this.frameNo++;
+    this.spriteBudget = SPRITE_BUDGET;
     const ctx = this.ctx;
     const view = this.view;
     const dpr = this.dpr;
@@ -541,6 +578,7 @@ export class Stage {
     const ce = dpr * (fx + cam.offsetX * view.sq) - (ca * fx + cc * fy);
     const cf = dpr * (fy + cam.offsetY * view.sq) - (cb * fx + cd * fy);
     const moved = z !== 1 || cam.offsetX !== 0 || cam.offsetY !== 0 || cam.angle !== 0;
+    const still = !moved;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
@@ -569,16 +607,27 @@ export class Stage {
     const sy = view.orientation === 'w' ? -1 : 1;
     list.sort((a, b) => (a.dragged ? 1 : 0) - (b.dragged ? 1 : 0) || (a.by - b.by) * sy || (a.dying ? -1 : 0) - (b.dying ? -1 : 0));
 
-    // Sombras de contacto (todas antes que los personajes).
-    const shadow = glowAtlas.get(this.shadowColor, 'soft');
+    // Sombras de contacto (todas antes que los personajes). En el suelo y sin cámara, se estampa
+    // un sprite ya horneado a su tamaño exacto (1:1, camino rápido); si no, el genérico escalado.
+    const shadowK = this.shadowSprite(view.sq * 0.42 * dpr);
     for (const e of list) {
       if (e.alpha <= 0.01 || e.shadow <= 0.01) continue;
       view.toCss(e.bx, e.by, FEET_H, this.tmpP);
       const up = e.lift + e.puppet.hop * RIG_TO_SQ;
       const k = clamp(1 - up * 0.9, 0.35, 1) * e.scale;
+      const alpha = 0.75 * e.shadow * e.alpha * k;
+      if (still && k === 1 && shadowK) {
+        ctx.globalAlpha = alpha;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const dx = ca * this.tmpP.x + cc * this.tmpP.y + ce;
+        const dy = cb * this.tmpP.x + cd * this.tmpP.y + cf;
+        ctx.drawImage(shadowK, Math.round(dx - shadowK.width / 2), Math.round(dy - shadowK.height / 2));
+        ctx.setTransform(ca, cb, cc, cd, ce, cf);
+        continue;
+      }
       const w = view.sq * 0.42 * k;
-      ctx.globalAlpha = 0.75 * e.shadow * e.alpha * k;
-      ctx.drawImage(shadow, this.tmpP.x - w, this.tmpP.y - w * 0.36, w * 2, w * 0.72);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(glowAtlas.get(this.shadowColor, 'soft'), this.tmpP.x - w, this.tmpP.y - w * 0.36, w * 2, w * 0.72);
     }
     ctx.globalAlpha = 1;
 
@@ -591,11 +640,31 @@ export class Stage {
       const la = k * e.facing;
       const px = this.tmpP.x;
       const py = this.tmpP.y;
+      const A = ca * la;
+      const B = cb * la;
+      const C = cc * k;
+      const D = cd * k;
+      const E = ca * px + cc * py + ce;
+      const F = cb * px + cd * py + cf;
       const pal = resolvePalette(this.theme.sides[e.color], e.color);
-      drawPuppet(ctx, e.puppet, pal, glowAtlas, ca * la, cb * la, cc * k, cd * k, ca * px + cc * py + ce, cb * px + cd * py + cf, {
-        alpha: e.alpha,
-        halos,
-      });
+      if (this.canUseSprite(e)) {
+        const sp = this.spriteFor(e, pal, unit * dpr, halos);
+        if (sp) {
+          // El sprite ya viene a escala de dispositivo y con su espejo hecho: sin cámara se estampa
+          // 1:1 y alineado a píxel (el camino rápido; girado o con decimales cuesta ~10 veces más).
+          const id = 1 / dpr;
+          let tx = E - (ca * sp.ox + cc * sp.oy) * id;
+          let ty = F - (cb * sp.ox + cd * sp.oy) * id;
+          if (still) {
+            tx = Math.round(tx);
+            ty = Math.round(ty);
+          }
+          ctx.setTransform(ca * id, cb * id, cc * id, cd * id, tx, ty);
+          ctx.drawImage(sp.canvas, 0, 0);
+          continue;
+        }
+      }
+      drawPuppet(ctx, e.puppet, pal, glowAtlas, A, B, C, D, E, F, { alpha: e.alpha, halos });
     }
 
     ctx.setTransform(ca, cb, cc, cd, ce, cf);
@@ -603,6 +672,76 @@ export class Stage {
     drawEffects(ctx, this.fxLayer, view, glowAtlas, this.theme);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
+  }
+
+  // ── Caché de personajes en reposo ─────────────────────────────────────────
+
+  /** Sombra de contacto horneada al tamaño exacto (semiancho `half` en px de dispositivo). */
+  private shadowSprite(half: number): HTMLCanvasElement | null {
+    const w = Math.max(2, Math.round(half * 2));
+    const h = Math.max(2, Math.round(half * 0.72));
+    const c = this.shadowCanvas;
+    if (c.width !== w || c.height !== h || this.shadowKey !== this.shadowColor) {
+      c.width = w;
+      c.height = h;
+      const sctx = c.getContext('2d');
+      if (!sctx) return null;
+      sctx.clearRect(0, 0, w, h);
+      sctx.drawImage(glowAtlas.get(this.shadowColor, 'soft'), 0, 0, w, h);
+      this.shadowKey = this.shadowColor;
+    }
+    return c;
+  }
+
+  /**
+   * Un personaje en reposo absoluto (idle, sin mezcla, sin parpadeo, sin efectos) se pinta desde
+   * un sprite propio que se rehace unas 2,5 veces por segundo (escalonado entre personajes): la
+   * respiración es tan sutil que no se nota el escalón (los vistazos y parpadeos van en vivo) y el coste de pintar 32 personajes con sus
+   * trazos se divide por ~4. En cuanto hace algo (o parpadea) se pinta en vivo.
+   */
+  private canUseSprite(e: Entity): boolean {
+    return !this.frozen && !e.dragged && !e.dying && e.alpha === 1 && e.scale === 1 && e.lift === 0 && e.puppet.calm && !e.puppet.blinking;
+  }
+
+  private spriteFor(e: Entity, pal: readonly string[], scale: number, halos: boolean): Sprite | null {
+    let sp = this.sprites.get(e);
+    const box = rigBounds(e.puppet.rig);
+    const w = Math.ceil((box.left + box.right) * scale);
+    const h = Math.ceil((box.top + box.bottom) * scale);
+    if (w <= 0 || h <= 0) return null;
+    if (!sp) {
+      const canvas = document.createElement('canvas');
+      const sctx = canvas.getContext('2d');
+      if (!sctx) return null;
+      sp = { canvas, ctx: sctx, scale: 0, facing: 1, ox: 0, oy: 0, next: 0, puppet: null, pal: null, halos, lastFrame: -1 };
+      this.sprites.set(e, sp);
+    }
+    const invalid = sp.scale !== scale || sp.facing !== e.facing || sp.puppet !== e.puppet || sp.pal !== pal || sp.halos !== halos || sp.lastFrame !== this.frameNo - 1;
+    // Un sprite inválido se rehace sí o sí; uno que solo «toca» refrescar espera turno si ya se gastó el presupuesto.
+    if (!invalid && (this.time < sp.next || this.spriteBudget <= 0)) {
+      sp.lastFrame = this.frameNo;
+      return sp;
+    }
+    if (!invalid) this.spriteBudget--;
+    sp.lastFrame = this.frameNo;
+    if (sp.canvas.width !== w || sp.canvas.height !== h) {
+      sp.canvas.width = w;
+      sp.canvas.height = h;
+    }
+    sp.scale = scale;
+    sp.facing = e.facing;
+    sp.ox = (e.facing > 0 ? box.left : box.right) * scale;
+    sp.oy = box.top * scale;
+    sp.puppet = e.puppet;
+    sp.pal = pal;
+    sp.halos = halos;
+    sp.next = this.time + SPRITE_REFRESH_MS + ((e.id * 37) % 50);
+    const c = sp.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, w, h);
+    drawPuppet(c, e.puppet, pal, glowAtlas, scale * e.facing, 0, 0, scale, sp.ox, sp.oy, { halos });
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    return sp;
   }
 
   // ── Selección y arrastre ──────────────────────────────────────────────────

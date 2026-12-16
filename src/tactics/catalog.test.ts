@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { TACTIC_IDS } from '../shared/tactics';
 import type { TacticEvent, TacticId } from '../shared/tactics';
 import { START_FEN } from '../shared/types';
-import { eventOf, play } from './testkit';
+import { GAMES, eventOf, play, seq } from './testkit';
 import type { Step } from './testkit';
 
 interface Case {
@@ -25,15 +25,9 @@ interface Spec {
 }
 
 const S = START_FEN;
-const seq = (text: string): string[] => text.split(/\s+/).filter((t) => t && !/^\d+\.$/.test(t)).map((t) => t.replace(/^\d+\.+/, ''));
-
-const LEGAL = seq('1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6 5.Nxe5 Bxd1 6.Bxf7+ Ke7 7.Nd5#');
-const OPERA = seq(
-  '1.e4 e5 2.Nf3 d6 3.d4 Bg4 4.dxe5 Bxf3 5.Qxf3 dxe5 6.Bc4 Nf6 7.Qb3 Qe7 8.Nc3 c6 9.Bg5 b5 10.Nxb5 cxb5 11.Bxb5+ Nbd7 12.O-O-O Rd8 13.Rxd7 Rxd7 14.Rd1 Qe6 15.Bxd7+ Nxd7 16.Qb8+ Nxb8 17.Rd8#',
-);
-const TORRE_LASKER = seq(
-  '1.d4 Nf6 2.Nf3 e6 3.Bg5 c5 4.e3 cxd4 5.exd4 Be7 6.Nbd2 d6 7.c3 Nbd7 8.Bd3 b6 9.Nc4 Bb7 10.Qe2 Qc7 11.O-O O-O 12.Rfe1 Rfe8 13.Rad1 Nf8 14.Bc1 Nd5 15.Ng5 b5 16.Na3 b4 17.cxb4 Nxb4 18.Qh5 Bxg5 19.Bxg5 Nxd3 20.Rxd3 Qa5 21.b4 Qf5 22.Rg3 h6 23.Nc4 Qd5 24.Ne3 Qb5 25.Bf6 Qxh5 26.Rxg7+ Kh8 27.Rxf7+ Kg8 28.Rg7+ Kh8 29.Rxb7+',
-);
+const LEGAL = seq(GAMES.legal);
+const OPERA = seq(GAMES.opera);
+const TORRE_LASKER = seq(GAMES.torreLasker).slice(0, 57);
 const upTo = (moves: string[], san: string): string[] => moves.slice(0, moves.indexOf(san) + 1);
 
 const PERPETUAL = ['Kg2', 'Qe4+', 'Kg1', 'Qe1+', 'Kg2', 'Qe4+', 'Kg1', 'Qe1+'];

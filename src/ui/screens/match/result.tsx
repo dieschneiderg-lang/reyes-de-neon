@@ -1,0 +1,189 @@
+// Panel de resultado: veredicto, trofeos con contador, progreso de liga, desbloqueos, racha y tácticas.
+import { useEffect, useState } from 'preact/hooks';
+import { Button, TrophyIcon } from '../../components';
+import { EmoteIcon } from '../../components/emotes';
+import { LeagueBadge } from '../../components/league';
+import type { RematchState } from '../../game/controller';
+import { OUTCOME_TITLES, reasonText, type Outcome } from '../../game/format';
+import { MASTERY_NAMES, leagueFor, nextLeague, type MatchRewards } from '../../../meta';
+import { TACTIC_INFO, type TacticId } from '../../../shared/tactics';
+import type { GameResult } from '../../../shared/types';
+
+/** Cuenta de `from` a `to` en `ms` (instantánea con movimiento reducido). */
+function useCountUp(from: number, to: number, ms: number, instant: boolean): number {
+  const [value, setValue] = useState(instant ? to : from);
+  useEffect(() => {
+    if (instant || from === to) {
+      setValue(to);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number): void => {
+      const k = Math.min(1, (t - t0) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setValue(Math.round(from + (to - from) * eased));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    // Arranca tras la entrada del panel.
+    const delay = setTimeout(() => (raf = requestAnimationFrame(step)), 450);
+    return () => {
+      clearTimeout(delay);
+      cancelAnimationFrame(raf);
+    };
+  }, [from, to, ms, instant]);
+  return value;
+}
+
+function rematchLabel(state: RematchState, bot: boolean): string {
+  if (bot) return 'Revancha';
+  switch (state) {
+    case 'sent':
+      return 'Esperando a tu rival…';
+    case 'received':
+      return '¡Acepta la revancha!';
+    case 'declined':
+      return 'No quiso revancha';
+    case 'gone':
+      return 'Tu rival se fue';
+    default:
+      return 'Revancha';
+  }
+}
+
+export function ResultPanel(props: {
+  result: GameResult;
+  outcome: Outcome;
+  rewards: MatchRewards | null;
+  tactics: TacticId[];
+  bot: boolean;
+  rematch: RematchState;
+  reducedMotion: boolean;
+  onRematch: () => void;
+  onHome: () => void;
+}) {
+  const r = props.rewards;
+  const before = r?.trophiesBefore ?? 0;
+  const after = r?.trophiesAfter ?? 0;
+  const shown = useCountUp(before, after, 900, props.reducedMotion);
+  const delta = r?.trophiesDelta ?? 0;
+  const league = leagueFor(shown);
+  const next = nextLeague(shown);
+  const span = next ? next.minTrophies - league.minTrophies : 1;
+  const progress = next ? Math.max(0, Math.min(1, (shown - league.minTrophies) / span)) : 1;
+  const newSet = new Set(r?.newTactics ?? []);
+  const ups = new Map((r?.masteryUps ?? []).filter((u) => u.mastery >= 2).map((u) => [u.id, u.mastery]));
+  const tone = props.outcome === 'win' ? 'gold' : props.outcome === 'loss' ? 'red' : 'cyan';
+  const rematchDisabled = !props.bot && (props.rematch === 'sent' || props.rematch === 'declined' || props.rematch === 'gone');
+
+  return (
+    <div class={`match-result match-result--${props.outcome}`} data-testid="result-root" role="dialog" aria-modal="true" aria-labelledby="match-result-title">
+      <div class="match-result__panel panel">
+        <div class="match-result__scroll">
+          <h2 id="match-result-title" class={`match-result__title display neon-text-${tone}`} data-testid="result-title">
+            {OUTCOME_TITLES[props.outcome]}
+          </h2>
+          <p class="match-result__reason" data-testid="result-reason">
+            {reasonText(props.result.reason, props.outcome)}
+          </p>
+
+          {r ? (
+            <section class="match-result__trophies" aria-label="Trofeos">
+              <div class="match-result__count">
+                <TrophyIcon size={26} />
+                <span class="match-result__total tabular display" data-testid="result-trophies">
+                  {shown}
+                </span>
+                <span
+                  class={`match-result__delta tabular ${delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : ''}`}
+                  data-testid="result-delta"
+                >
+                  {delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '±0'}
+                </span>
+              </div>
+              <div class="match-result__league">
+                <LeagueBadge league={league} size={34} />
+                <div class="match-result__league-info">
+                  <div class="match-result__league-name">{league.name}</div>
+                  <div class="match-result__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+                    <span class="match-result__bar-fill" style={{ transform: `scaleX(${progress})` }} />
+                  </div>
+                  <div class="match-result__league-next">
+                    {next ? `Te faltan ${Math.max(0, next.minTrophies - shown)} para ${next.name}` : '¡Estás en la cima!'}
+                  </div>
+                </div>
+              </div>
+              {r.promoted ? (
+                <p class="match-result__promo neon-text-gold display" data-testid="result-league-up">
+                  ¡Subes a {r.leagueAfter.name}!
+                </p>
+              ) : null}
+              {r.demoted ? <p class="match-result__demote">Bajas a {r.leagueAfter.name}. ¡A recuperarla!</p> : null}
+              {delta === 0 && props.bot && props.outcome !== 'loss' ? (
+                <p class="match-result__note">Este bot ya no te da trofeos: prueba un nivel más duro.</p>
+              ) : null}
+            </section>
+          ) : (
+            <p class="match-result__note">No pudimos guardar el resultado en este teléfono.</p>
+          )}
+
+          {r && r.unlocked.length > 0 ? (
+            <section class="match-result__unlocks" aria-label="Desbloqueado">
+              {r.unlocked.map((u) => (
+                <div key={`${u.kind}-${u.id}`} class="match-result__unlock" data-testid="result-unlock">
+                  {u.kind === 'emote' ? <EmoteIcon id={u.id} size={32} /> : <span class="match-result__swatch" aria-hidden="true" />}
+                  <span>
+                    <b>¡Nuevo {u.kind === 'emote' ? 'emote' : 'tablero'}!</b> {u.name}
+                  </span>
+                </div>
+              ))}
+            </section>
+          ) : null}
+
+          {r && r.streak >= 2 ? (
+            <p class="match-result__streak" data-testid="result-streak">
+              Racha de <b>{r.streak}</b> victorias seguidas
+            </p>
+          ) : null}
+
+          <section class="match-result__tactics" aria-label="Tus tácticas de la partida">
+            <h3 class="match-result__h3">Tus tácticas de la partida</h3>
+            {props.tactics.length > 0 ? (
+              <div class="match-result__chips">
+                {props.tactics.map((id) => {
+                  const isNew = newSet.has(id);
+                  const up = ups.get(id);
+                  return (
+                    <span key={id} class={`match-result__chip ${isNew ? 'is-new' : ''} ${up ? 'is-up' : ''}`} data-testid="result-tactic">
+                      {TACTIC_INFO[id]?.name ?? id}
+                      {isNew ? <em>¡Nueva!</em> : null}
+                      {up ? <em>{MASTERY_NAMES[up]}</em> : null}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <p class="match-result__note">Esta vez no hubo jugadas de libro. ¡La próxima!</p>
+            )}
+          </section>
+        </div>
+
+        <div class="match-result__actions">
+          <Button
+            variant={props.rematch === 'received' ? 'gold' : 'magenta'}
+            block
+            testId="result-rematch"
+            disabled={rematchDisabled}
+            class={props.rematch === 'received' ? 'match-result__rematch-hot' : undefined}
+            onClick={props.onRematch}
+          >
+            {rematchLabel(props.rematch, props.bot)}
+          </Button>
+          <Button variant="ghost" block testId="result-home" onClick={props.onHome}>
+            Inicio
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

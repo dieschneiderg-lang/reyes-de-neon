@@ -48,6 +48,12 @@ export class World {
   private readonly bySquare = new Map<Square, Entity>();
   private nextId = 1;
   orientation: Color = 'w';
+  /** Eventos de clip de cualquier títere ('step', 'land', 'pop', 'hit'…), con su entidad. */
+  onEvent: ((entity: Entity, name: string) => void) | null = null;
+
+  private wire(entity: Entity): void {
+    entity.puppet.onEvent = (name) => this.onEvent?.(entity, name);
+  }
 
   at(sq: Square): Entity | undefined {
     return this.bySquare.get(sq);
@@ -79,6 +85,7 @@ export class World {
       dying: false,
       dragged: false,
     };
+    this.wire(entity);
     this.entities.push(entity);
     this.bySquare.set(sq, entity);
     return entity;
@@ -117,6 +124,7 @@ export class World {
     entity.type = type;
     if (visual && entity.puppet.rig.def.piece !== type) {
       entity.puppet = new Puppet(compileRig(rigFor(type)), entity.id + 7919);
+      this.wire(entity);
     }
   }
 

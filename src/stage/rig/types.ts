@@ -129,7 +129,11 @@
  *     /dev/stage.html?scene=strip&piece=n&clip=attack&frames=8   tira de fotogramas de un clip
  *     /dev/stage.html?scene=board&clip=attack&t=0.45 todos congelados en ese instante del clip
  *     /dev/stage.html?scene=game                     partida de ejemplo con todas las jugadas
- *   Parámetros extra: theme=neon|plasma|circuito|solar|glaciar|trono, orient=w|b, color=w|b.
+ *     /dev/stage.html?scene=capture&move=21&ms=300   la jugada 21 de la partida de ejemplo congelada a 300 ms
+ *   Parámetros extra: theme=neon|plasma|circuito|solar|glaciar|trono, orient=w|b, color=w|b, gallery=0.
+ *   En la página hay botones para lanzar cada clip en todos los personajes y probar cada efecto.
+ *   Tests: `npx vitest run src/stage` comprueba los 12 clips, 'hit', 'gone', anclas, bucles cerrados
+ *   y límites de formas/halos de TODOS los rigs registrados (rig/rig.test.ts).
  *   El registro de personajes está en `characters/index.ts`.
  *
  *  ── 9. Lista de comprobación de calidad ─────────────────────────────────────────────────────
@@ -141,6 +145,13 @@
  *   □ Ataque con anticipación, impacto y recuperación; nada se mueve a velocidad constante.
  *   □ ≤ 25 formas y ≤ 3 halos (hay 32 personajes en pantalla en un móvil).
  *   □ Se ve bien en al menos 3 temas (neon, solar, glaciar) y con el tablero girado.
+ *   □ 'idle' suave y lento: en reposo la arena pinta al personaje desde una caché que se rehace
+ *     ~2,5 veces por segundo (parpadeos y vistazos van en vivo). Un idle brusco se vería a saltos.
+ *
+ *  ── 10. Coreografías (fase 2) ───────────────────────────────────────────────────────────────
+ *   Las jugadas base las monta play/director.ts; las tácticas se enganchan con
+ *   registerChoreography() (play/choreography.ts, ahí está la guía). Desde una coreografía:
+ *   `ctx.mover.puppet.play('cast')`, `ctx.fx.beam(...)`, `ctx.camera.shake(0.4)`, `ctx.sfx('beam')`.
  * ════════════════════════════════════════════════════════════════════════════════════════════
  */
 import type { PieceType } from '../../shared/types';

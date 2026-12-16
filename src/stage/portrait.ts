@@ -37,7 +37,7 @@ export interface PortraitHandle {
 }
 
 /** Unidades de rig visibles en vertical: cabe el más alto (≈135) con aire. */
-const FRAME_UNITS = 150;
+const FRAME_UNITS = 146;
 let seed = 1;
 
 export function mountPortrait(container: HTMLElement, opts: PortraitOptions): PortraitHandle {
@@ -82,7 +82,9 @@ export function mountPortrait(container: HTMLElement, opts: PortraitOptions): Po
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const px = size * dpr;
     const k = px / FRAME_UNITS;
-    const fx = px / 2;
+    // Un poco desplazado hacia la espalda: el arma asoma por delante.
+    const facing = color === 'w' ? 1 : -1;
+    const fx = px * (0.5 - 0.05 * facing);
     const fy = px * 0.93;
     // Luz de suelo del color del bando y sombra de contacto.
     ctx.globalCompositeOperation = 'lighter';
@@ -95,7 +97,6 @@ export function mountPortrait(container: HTMLElement, opts: PortraitOptions): Po
     ctx.globalAlpha = 0.7 * lift;
     ctx.drawImage(glowAtlas.get(mix(theme.board.dark, BLACK, 0.85), 'soft'), fx - sw, fy - sw * 0.3, sw * 2, sw * 0.6);
     ctx.globalAlpha = 1;
-    const facing = color === 'w' ? 1 : -1;
     drawPuppet(ctx, puppet, resolvePalette(side, color), glowAtlas, k * facing, 0, 0, k, fx, fy);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };

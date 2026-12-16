@@ -16,7 +16,7 @@
  *               └─ armR ─── weapon   daga de plasma (pivote en la mano)
  */
 import type { ClipDef, RigDef } from '../rig/types';
-import { capsule, circle, ellipse, place, poly, polyline, rrect } from '../rig/paths';
+import { capsule, circle, ellipse, place, poly, rrect } from '../rig/paths';
 
 // La daga se dibuja «de pie» en el origen (hoja hacia arriba) y se coloca en la mano inclinada 40°.
 const HAND: readonly [number, number] = [27, -25];
@@ -53,7 +53,7 @@ const bones: RigDef['bones'] = [
     pivot: [-8, -79],
     z: 1.5,
     shapes: [
-      { d: polyline([[-8, -78], [-11, -88], [-15, -95]]), stroke: 'rim', lineWidth: 3.2 },
+      { d: capsule(-8, -80, -14.5, -94, 2.2), fill: 'metal' },
       { d: circle(-15.5, -96.5, 5), fill: 'accent', stroke: 'line', lineWidth: 1.6 },
       { d: circle(-16.8, -98, 1.7), fill: 'white', rim: false },
     ],

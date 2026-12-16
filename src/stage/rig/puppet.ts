@@ -238,14 +238,23 @@ export class Puppet {
     return Math.max(0, -this.local[CH_Y]);
   }
 
-  /** En reposo absoluto: clip 'idle', sin mezcla, muelles quietos. La arena puede dibujarlo desde caché. */
-  get calm(): boolean {
-    if (this.clip !== this.rig.idle || this.blendLeft > 0 || this.flashAmount > 0 || this.frozen) return false;
-    if (this.sq !== 0 || this.sqV !== 0) return false;
+  /** Haciendo algo más que respirar: otro clip, mezcla, destello, aplastamiento o inercia en marcha. */
+  get busy(): boolean {
+    if (this.clip !== this.rig.idle || this.blendLeft > 0 || this.flashAmount > 0 || this.frozen) return true;
+    if (this.sq !== 0 || this.sqV !== 0) return true;
     for (let i = 0; i < this.swayA.length; i++) {
-      if (Math.abs(this.swayA[i]) > 0.3 || Math.abs(this.swayV[i]) > 3) return false;
+      if (Math.abs(this.swayA[i]) > 0.3 || Math.abs(this.swayV[i]) > 3) return true;
     }
-    return true;
+    return false;
+  }
+
+  /**
+   * En reposo absoluto (no `busy` y sin un vistazo a medio camino): la arena puede pintarlo desde
+   * caché. Un vistazo no es «acción» (no sube los fps), pero se pinta en vivo para que sea suave.
+   */
+  get calm(): boolean {
+    if (this.busy) return false;
+    return Math.abs(this.lookX - this.lookTX) <= 0.04 && Math.abs(this.lookY - this.lookTY) <= 0.04;
   }
 
   /** ¿Tiene los ojos a medio parpadeo? (La caché de reposo se refresca al momento.) */

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dev · La arena</title>
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      body { margin: 0; font: var(--fs-md) / 1.4 var(--font-body); background: var(--bg-0); color: var(--text); }
+      main { width: 390px; max-width: 100%; margin: 0 auto; padding: 0 0 var(--sp-7); }
+      h1 { font: var(--fs-lg) var(--font-display); margin: var(--sp-3) var(--sp-3) var(--sp-2); color: var(--cyan); }
+      h2 { font: var(--fs-sm) var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin: var(--sp-4) var(--sp-3) var(--sp-2); }
+      #arena { width: 100%; aspect-ratio: 1 / 1.06; background: var(--bg-void); }
+      .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: 0 var(--sp-3); margin-bottom: var(--sp-2); }
+      button, select { font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg-3); border: 1px solid var(--line-strong); border-radius: var(--r-sm); min-height: 40px; padding: 0 var(--sp-3); }
+      button:active { background: var(--bg-4); border-color: var(--cyan); }
+      label { font-size: var(--fs-sm); color: var(--text-dim); display: flex; gap: var(--sp-1); align-items: center; }
+      #stats { font: var(--fs-sm) / 1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--lime); padding: var(--sp-2) var(--sp-3); }
+      #log { font-size: var(--fs-xs); color: var(--text-dim); padding: 0 var(--sp-3); min-height: 2.6em; }
+      .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: 0 var(--sp-3); }
+      .card { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2); text-align: center; }
+      .card b { font: var(--fs-sm) var(--font-display); color: var(--text); display: block; }
+      .card small { color: var(--text-mute); }
+      .strip { display: flex; flex-wrap: wrap; gap: 2px; padding: var(--sp-2); background: var(--bg-1); }
+      .strip figure { margin: 0; text-align: center; font-size: var(--fs-xs); color: var(--text-mute); }
+      body.capture main > :not(.keep) { display: none !important; }
+      body.capture main { padding: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>La arena</h1>
+      <div id="arena" class="keep"></div>
+      <div id="stats" class="keep">— fps · — ms</div>
+      <div id="log"></div>
+      <div class="row">
+        <select id="theme"></select>
+        <button id="flip">Girar</button>
+        <select id="quality"><option value="high">Calidad alta</option><option value="low">Calidad baja</option></select>
+        <label><input type="checkbox" id="reduced" /> Movimiento reducido</label>
+      </div>
+      <div class="row">
+        <button id="reset">Inicio</button>
+        <button id="auto">▶ Partida de ejemplo</button>
+        <button id="step">Paso</button>
+        <button id="bullet">Ritmo bala</button>
+      </div>
+      <h2>Clips (todos los personajes)</h2>
+      <div class="row" id="clips"></div>
+      <h2>Efectos</h2>
+      <div class="row" id="fxbtns"></div>
+      <h2>Galería</h2>
+      <div class="gallery" id="gallery"></div>
+      <div id="strip" class="strip keep" hidden></div>
+    </main>
+    <script type="module" src="./stage/main.ts"></script>
+  </body>
+</html>

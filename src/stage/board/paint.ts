@@ -164,9 +164,13 @@ export function paintHighlights(
   };
 
   if (h.lastMove) {
-    fillSq(h.lastMove.from, fx.lastMove, 0.16);
-    fillSq(h.lastMove.to, fx.lastMove, 0.24);
-    strokeSq(h.lastMove.to, fx.lastMove, 0.55, Math.max(1, sq * 0.035));
+    // Aditivo: el dorado ilumina la casilla en vez de agrisarla.
+    ctx.globalCompositeOperation = 'lighter';
+    fillSq(h.lastMove.from, fx.lastMove, 0.1);
+    fillSq(h.lastMove.to, fx.lastMove, 0.16);
+    ctx.globalCompositeOperation = 'source-over';
+    strokeSq(h.lastMove.from, fx.lastMove, 0.3, Math.max(1, sq * 0.025));
+    strokeSq(h.lastMove.to, fx.lastMove, 0.6, Math.max(1, sq * 0.035));
   }
   if (h.premove) {
     fillSq(h.premove.from, fx.premove, 0.3);
