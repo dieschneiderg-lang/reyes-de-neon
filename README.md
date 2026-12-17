@@ -85,3 +85,15 @@ node scripts/e2e-stockfish.cjs
   conexión directa entre teléfonos puede fallar.
 - Los trofeos se guardan solo en el teléfono: si borras los datos del navegador, se pierden.
 - Todo el arte está dibujado por código y todo el sonido está sintetizado: no hay imágenes ni audios.
+
+## APK de Android
+
+El proyecto Android (Capacitor) está en `android/`. Para compilarlo hace falta el SDK de Android y Java 21:
+
+```bash
+npm run build && npx cap sync android && node scripts/android-assets.mjs
+cd android && gradle assembleRelease
+```
+
+La firma se lee de `android/keystore.properties` (no está en el repositorio). Los ejercicios de Práctica
+salen de la base pública de Lichess (CC0) con `scripts/build-puzzles.py`.

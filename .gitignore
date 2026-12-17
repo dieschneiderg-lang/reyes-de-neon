@@ -10,3 +10,6 @@ coverage/
 /test-results/
 /shots/
 tmp-shots/
+firma-android/
+android/keystore.properties
+*.apk

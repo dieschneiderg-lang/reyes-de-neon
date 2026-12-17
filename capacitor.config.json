@@ -1,0 +1,6 @@
+{
+  "appId": "com.reyesdeneon.app",
+  "appName": "Reyes de Neón",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#07060f" }
+}
