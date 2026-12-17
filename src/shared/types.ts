@@ -123,6 +123,12 @@ export const BOT_LEVELS: Record<BotLevel, BotLevelInfo> = {
 export interface PlayerInfo {
   name: string;
   trophies: number;
+  /**
+   * Elo de partidas (Glicko-2) y su desviación. Opcionales: las versiones antiguas no los mandan
+   * (se trata a ese rival como 1500 con RD 350). Lo que llega por la red viene ya acotado.
+   */
+  rating?: number;
+  ratingRd?: number;
 }
 
 export const EMOTE_IDS = ['risa', 'llanto', 'furia', 'pulgar', 'gg', 'uy', 'zzz', 'corona'] as const;

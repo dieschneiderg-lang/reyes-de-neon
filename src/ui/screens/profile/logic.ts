@@ -79,3 +79,35 @@ export function leagueProgress(trophies: number, index: number): number {
   const span = next.minTrophies - league.minTrophies;
   return Math.max(0, Math.min(1, (trophies - league.minTrophies) / span));
 }
+
+/**
+ * Evolución del Elo a partir del historial (que va de la más reciente a la más antigua): los valores
+ * en orden cronológico, empezando por el Elo de antes de la primera partida con rating que se guarda.
+ * Las partidas sin Elo (anuladas o de versiones antiguas) no aportan puntos.
+ */
+export function eloSeries(history: ReadonlyArray<{ ratingBefore?: number; ratingAfter?: number }>): number[] {
+  const rated = history.filter((m) => typeof m.ratingBefore === 'number' && typeof m.ratingAfter === 'number').reverse();
+  if (rated.length === 0) return [];
+  return [rated[0].ratingBefore as number, ...rated.map((m) => m.ratingAfter as number)];
+}
+
+/**
+ * Puntos de una línea («x,y x,y …») para dibujar `values` en una caja de `width`×`height`, con
+ * `pad` de margen. Con un solo valor, una línea plana; sin valores, cadena vacía.
+ */
+export function sparkPoints(values: readonly number[], width: number, height: number, pad = 4): string {
+  if (values.length === 0) return '';
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const n = values.length;
+  const innerW = width - 2 * pad;
+  const innerH = height - 2 * pad;
+  return values
+    .map((v, i) => {
+      const x = pad + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+      const y = max === min ? height / 2 : pad + (1 - (v - min) / span) * innerH;
+      return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
+    })
+    .join(' ');
+}

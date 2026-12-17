@@ -3,7 +3,9 @@ import {
   MAX_FRAME_CHARS,
   MAX_PLIES,
   PROTOCOL_VERSION,
+  cleanPlayerInfo,
   decodeFrame,
+  playerInfoOf,
   encodeFrame,
   parseMessage,
   sanitizeName,
@@ -283,5 +285,41 @@ describe('fusión de estados (sync)', () => {
     const a = st(['e2e4'], 50_000, 60_000);
     expect(statesDiffer(a, { ...a, clocks: { w: 50_400, b: 59_700 } }, 1000)).toBe(false);
     expect(statesDiffer(a, { ...a, clocks: { w: 52_000, b: 60_000 } }, 1000)).toBe(true);
+  });
+});
+
+describe('Elo en el saludo (campos opcionales)', () => {
+  const hello = { t: 'hello', v: PROTOCOL_VERSION, sid: 'seat123456', epoch: 'epoch12345', name: 'Ana', trophies: 5 };
+
+  it('sin Elo (versión antigua) el mensaje vale y no trae campos de Elo', () => {
+    const out = parseMessage(hello);
+    expect(out).toEqual(hello);
+    expect(playerInfoOf(out as { name: string; trophies: number })).toEqual({ name: 'Ana', trophies: 5 });
+  });
+
+  it('con Elo se acepta, se redondea y se satura (100–4000, RD 30–350)', () => {
+    expect(parseMessage({ ...hello, rating: 1612.7, rd: 88.2 })).toEqual({ ...hello, rating: 1613, rd: 88 });
+    expect(parseMessage({ ...hello, rating: 1e9, rd: 1 })).toEqual({ ...hello, rating: 4000, rd: 30 });
+    expect(parseMessage({ ...hello, rating: -20, rd: 9e9 })).toEqual({ ...hello, rating: 100, rd: 350 });
+    expect(parseMessage({ ...hello, rating: 1700 })).toEqual({ ...hello, rating: 1700, rd: 350 });
+    const w = { t: 'welcome', v: PROTOCOL_VERSION, name: 'Beto', trophies: 0, tc: 'turbo' };
+    expect(parseMessage({ ...w, rating: 1400, rd: 70 })).toEqual({ ...w, rating: 1400, rd: 70 });
+    expect(parseMessage({ t: 'me', name: 'Ana', trophies: 1, rating: 2000, rd: 50 })).toEqual({ t: 'me', name: 'Ana', trophies: 1, rating: 2000, rd: 50 });
+  });
+
+  it('Elo basura no tumba el saludo: se ignora', () => {
+    for (const rating of ['1500', NaN, Infinity, null, {}, [1500]]) {
+      expect(parseMessage({ ...hello, rating, rd: 60 })).toEqual(hello);
+    }
+  });
+
+  it('cleanPlayerInfo satura el Elo propio antes de enviarlo y no inventa uno si no hay', () => {
+    expect(cleanPlayerInfo({ name: 'Ana', trophies: 3 })).toEqual({ name: 'Ana', trophies: 3 });
+    expect(cleanPlayerInfo({ name: 'Ana', trophies: 3, rating: 5000, ratingRd: 10 })).toEqual({
+      name: 'Ana',
+      trophies: 3,
+      rating: 4000,
+      ratingRd: 30,
+    });
   });
 });

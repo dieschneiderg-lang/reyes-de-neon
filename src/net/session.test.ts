@@ -478,6 +478,25 @@ describe('partida', () => {
     expect(host.of('opponent').at(-1)).toEqual({ info: { name: 'Beto el Grande d', trophies: 250 } });
   });
 
+  it('el Elo viaja en el saludo y en updateMe; si cambia, el rival se entera', async () => {
+    const host = new FakeUi(new NetSession({ me: { name: 'Ana', trophies: 1, rating: 1712.4, ratingRd: 64 }, transport: net.factory, rng: seeded(seed++) }));
+    const guest = new FakeUi(new NetSession({ me: { name: 'Beto', trophies: 2, rating: 1400, ratingRd: 300 }, transport: net.factory, rng: seeded(seed++) }));
+    const created = host.s.createRoom(TC);
+    await advance(100);
+    const code = await created;
+    await settle(guest.s.joinRoom(code));
+    await advance(500);
+    expect(guest.s.opponent).toEqual({ name: 'Ana', trophies: 1, rating: 1712, ratingRd: 64 });
+    expect(host.s.opponent).toEqual({ name: 'Beto', trophies: 2, rating: 1400, ratingRd: 300 });
+    expect(guest.starts.at(-1)?.opponent.rating).toBe(1712);
+    await advance(1_500);
+    guest.s.updateMe({ name: 'Beto', trophies: 2, rating: 1412, ratingRd: 280 });
+    await advance(100);
+    expect(host.of('opponent').at(-1)).toEqual({ info: { name: 'Beto', trophies: 2, rating: 1412, ratingRd: 280 } });
+    host.s.leave();
+    guest.s.leave();
+  });
+
   it('latencia alta con variación: todo llega en orden', async () => {
     net.latencyMs = 600;
     net.jitterMs = 400;

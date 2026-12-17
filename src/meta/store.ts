@@ -10,6 +10,8 @@
  */
 import type { BoardThemeId } from '../shared/themes';
 import type { BotLevel, PlayerInfo, TimeControlId } from '../shared/types';
+import { eloView } from './elo';
+import type { EloView } from './elo';
 import { previewDeltas, resolveMatch, trophyContext } from './match';
 import type { MatchOutcomeInput, MatchRewards } from './match';
 import { randomDefaultName, sanitizeName } from './names';
@@ -185,9 +187,15 @@ export class ProfileStore {
     return previewDeltas(this.profile, trophyContext(this.profile, input));
   }
 
-  /** Cómo se presenta este jugador ante el rival. */
+  /** Cómo se presenta este jugador ante el rival (con su Elo y el RD de hoy). */
   playerInfo(): PlayerInfo {
-    return { name: this.profile.name, trophies: this.profile.trophies };
+    const elo = this.elo();
+    return { name: this.profile.name, trophies: this.profile.trophies, rating: elo.rating, ratingRd: elo.rd };
+  }
+
+  /** El Elo para enseñar: redondeado, con el RD de hoy (crece si llevas tiempo sin jugar). */
+  elo(): EloView {
+    return eloView(this.profile.elo, timestamp(this.env));
   }
 
   /** Borrón y cuenta nueva: perfil recién estrenado (progreso, ajustes, nombre e id incluidos). */

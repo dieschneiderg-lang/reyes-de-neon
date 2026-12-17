@@ -22,6 +22,8 @@ import {
   MAX_START_DELAY_MS,
   PROTOCOL_VERSION,
   cleanPlayerInfo,
+  eloFields,
+  playerInfoOf,
   isClaimReason,
   isCoherentResult,
   isEmoteId,
@@ -170,7 +172,7 @@ type PendingCall =
 
 function samePlayer(a: PlayerInfo | null, b: PlayerInfo | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.name === b.name && a.trophies === b.trophies;
+  return a.name === b.name && a.trophies === b.trophies && a.rating === b.rating && a.ratingRd === b.ratingRd;
 }
 
 function retryDelay(attempt: number): number {
@@ -391,7 +393,7 @@ export class NetSession {
     const next = cleanPlayerInfo(me);
     if (samePlayer(this.me, next)) return;
     this.me = next;
-    this.send({ t: 'me', name: next.name, trophies: next.trophies });
+    this.send({ t: 'me', name: next.name, trophies: next.trophies, ...eloFields(next) });
   }
 
   /**
@@ -850,6 +852,7 @@ export class NetSession {
       epoch: this.epoch,
       name: this.me.name,
       trophies: this.me.trophies,
+      ...eloFields(this.me),
     });
   }
 
@@ -877,7 +880,7 @@ export class NetSession {
     }
     this.forgetPending(channel);
 
-    const info: PlayerInfo = { name: msg.name, trophies: msg.trophies };
+    const info: PlayerInfo = playerInfoOf(msg);
     const isNew = this.guest === null;
     const freshPage = !isNew && this.guest?.epoch !== msg.epoch;
     this.guest = { sid: msg.sid, epoch: msg.epoch };
@@ -889,7 +892,7 @@ export class NetSession {
     this.clearTimer('signal-kick');
     const tc = this.timeControl;
     if (!tc) return;
-    channel.send({ t: 'welcome', v: PROTOCOL_VERSION, name: this.me.name, trophies: this.me.trophies, tc: tc.id });
+    channel.send({ t: 'welcome', v: PROTOCOL_VERSION, name: this.me.name, trophies: this.me.trophies, tc: tc.id, ...eloFields(this.me) });
     const changed = !samePlayer(this.peerInfo, info);
     this.peerInfo = info;
     this.setStatus('connected');
@@ -952,7 +955,7 @@ export class NetSession {
     this.adoptLink(channel);
     this.sampleRtt(this.now() - this.helloSentAt);
     if (this.link !== channel) return;
-    const info: PlayerInfo = { name: msg.name, trophies: msg.trophies };
+    const info: PlayerInfo = playerInfoOf(msg);
     const changed = !samePlayer(this.peerInfo, info);
     this.peerInfo = info;
     this.setStatus('connected');
@@ -1150,7 +1153,7 @@ export class NetSession {
       case 'me': {
         const now = this.now();
         if (now - this.lastPeerInfoAt < PEER_INFO_MIN_GAP_MS) return;
-        const info: PlayerInfo = { name: msg.name, trophies: msg.trophies };
+        const info: PlayerInfo = playerInfoOf(msg);
         if (samePlayer(this.peerInfo, info)) return;
         this.lastPeerInfoAt = now;
         this.peerInfo = info;

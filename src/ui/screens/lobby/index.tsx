@@ -1,9 +1,9 @@
 // Sala online: crear sala y esperar al amigo (host) o entrar con un código (join).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button, TopBar, TrophyIcon } from '../../components';
+import { Button, EloTag, PlayerElo, TopBar, TrophyIcon } from '../../components';
 import { LeagueBadge } from '../../components/league';
 import { back, go } from '../../nav';
-import { audio, copyText, haptic, profile, share, shareBaseUrl, store, toast } from '../../services';
+import { audio, copyText, elo, haptic, profile, share, shareBaseUrl, store, toast } from '../../services';
 import { leagueFor } from '../../../meta';
 import {
   NetSession,
@@ -53,9 +53,14 @@ function OpponentCard(props: { info: PlayerInfo }) {
       <LeagueBadge league={league} size={48} />
       <div class="lobby-opp__body">
         <span class="lobby-opp__label">Tu rival</span>
-        <span class="lobby-opp__name">{props.info.name}</span>
+        <span class="lobby-opp__name">
+          {props.info.name} <PlayerElo info={props.info} compact testId="lobby-opp-elo" />
+        </span>
         <span class="lobby-opp__trophies tabular">
           <TrophyIcon size={15} /> {props.info.trophies} · {league.name}
+        </span>
+        <span class="lobby-opp__me">
+          Tú: <EloTag rating={elo.value.rating} provisional={elo.value.provisional} compact testId="lobby-my-elo" />
         </span>
       </div>
     </div>

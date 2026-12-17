@@ -67,6 +67,9 @@
   text-overflow: ellipsis;
   min-width: 0;
 }
+.match-bar__elo {
+  flex: 0 0 auto;
+}
 .match-bar__trophies {
   flex: 0 0 auto;
   display: inline-flex;
@@ -635,6 +638,26 @@
   text-shadow: var(--glow-lime);
 }
 .match-result__delta.is-down {
+  color: var(--red);
+}
+.match-result__elo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+.match-result__elo .elo-tag {
+  font-size: var(--fs-md);
+}
+.match-result__elo-delta {
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  color: var(--text-dim);
+}
+.match-result__elo-delta.is-up {
+  color: var(--lime);
+}
+.match-result__elo-delta.is-down {
   color: var(--red);
 }
 .match-result__league {

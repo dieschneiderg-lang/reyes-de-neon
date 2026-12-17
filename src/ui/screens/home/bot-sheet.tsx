@@ -1,6 +1,7 @@
 // Panel «Contra el bot»: nivel, color y a jugar.
 import { useState } from 'preact/hooks';
-import { Button, Sheet, TrophyIcon } from '../../components';
+import { Button, EloTag, Sheet, TrophyIcon } from '../../components';
+import { BOT_ELO } from '../../../meta';
 import { PieceGlyph } from '../../components/league';
 import { go } from '../../nav';
 import { audio, haptic, profile, store } from '../../services';
@@ -98,6 +99,7 @@ export function BotSheet(props: { open: boolean; onClose: () => void; timeContro
                 <span class="home-bot__name display">
                   {info.name}
                   <span class="home-bot__lvl"> · nivel {info.level}</span>
+                  <EloTag rating={BOT_ELO[info.level]} compact testId={`bot-elo-${info.level}`} class="home-bot__elo" />
                 </span>
                 <span class="home-bot__blurb">{info.blurb}</span>
                 <span class="home-bot__quip">{LEVEL_QUIPS[info.level]}</span>

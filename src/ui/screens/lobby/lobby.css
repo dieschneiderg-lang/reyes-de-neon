@@ -287,3 +287,10 @@
 .reduced-motion .lobby-status.is-found .lobby-status__text {
   animation: none;
 }
+.lobby-opp__me {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+}

@@ -472,3 +472,123 @@
   font-size: var(--fs-md);
   color: var(--res);
 }
+
+/* ── Elo de partidas ───────────────────────────────────────────────────────── */
+.profile-elo {
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-2);
+}
+.profile-elo__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.profile-elo__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.profile-elo__label {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--violet);
+}
+.profile-elo__value {
+  font-size: var(--fs-2xl);
+  line-height: 1.1;
+  color: var(--text);
+  text-shadow: var(--glow-violet);
+}
+.profile-elo__q {
+  color: var(--violet);
+  margin-left: 2px;
+}
+.profile-elo__sub {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.profile-elo__facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.profile-elo__facts b {
+  color: var(--text);
+}
+.profile-elo__spark {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+}
+.profile-elo__line {
+  fill: none;
+  stroke: var(--violet);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.profile-elo__empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-mute);
+}
+.profile-elo__help {
+  align-self: flex-start;
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: none;
+  color: var(--cyan);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.profile-eloinfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text);
+}
+.profile-eloinfo p {
+  margin: 0;
+}
+.profile-eloinfo__dim {
+  color: var(--text-dim);
+}
+.profile-match__deltas {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.profile-match__elo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+.profile-match__elo.is-up {
+  color: var(--lime);
+}
+.profile-match__elo.is-down {
+  color: var(--red);
+}

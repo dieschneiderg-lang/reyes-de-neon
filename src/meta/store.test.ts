@@ -39,7 +39,8 @@ describe('perfil nuevo', () => {
     expect(p.lastBotLevel).toBe(1);
     expect(p.history).toEqual([]);
     expect(p.tutorialSeen).toBe(false);
-    expect(store.playerInfo()).toEqual({ name: p.name, trophies: 0 });
+    expect(store.playerInfo()).toEqual({ name: p.name, trophies: 0, rating: 1500, ratingRd: 350 });
+    expect(store.elo()).toEqual({ rating: 1500, rd: 350, provisional: true, games: 0, peak: 0 });
   });
 
   it('dos dispositivos no comparten id ni (casi nunca) nombre', () => {
@@ -410,7 +411,11 @@ describe('applyMatch: racha, estadísticas e historial', () => {
       plies: 61,
       durationMs: 123_456,
       timeControl: 'blitz',
+      ratingBefore: 1500,
+      ratingAfter: expect.any(Number),
+      ratingDelta: expect.any(Number),
     });
+    expect(first.ratingDelta).toBeGreaterThan(0);
     expect('botLevel' in first).toBe(false);
     expect(latest).toEqual({
       at: 5_003_000,
@@ -423,7 +428,11 @@ describe('applyMatch: racha, estadísticas e historial', () => {
       plies: 30,
       durationMs: 60_000,
       timeControl: 'bala',
+      ratingBefore: first.ratingAfter,
+      ratingAfter: expect.any(Number),
+      ratingDelta: expect.any(Number),
     });
+    expect(latest.ratingDelta).toBeLessThan(0);
   });
 
   it('el historial se limita a las últimas 30', () => {

@@ -25,6 +25,20 @@ export type { Mastery } from './mastery';
 // Trofeos (constantes útiles para explicar las reglas en pantalla)
 export { BOT_TROPHY_CAPS, MAX_TROPHIES } from './trophies';
 
+// Elo de partidas (Glicko-2)
+export {
+  BOT_ELO,
+  BOT_RD,
+  formatElo,
+  MIN_RATED_PLIES,
+  PROVISIONAL_RD,
+  sanitizeOpponentElo,
+  UNKNOWN_OPPONENT,
+} from './elo';
+export type { EloChange, EloState, EloView } from './elo';
+export { expectedScore, GLICKO_DEFAULT, glickoUpdate, inflateRd, rateGame } from './glicko';
+export type { GlickoGame, GlickoOptions, GlickoRating } from './glicko';
+
 // Perfil
 export { DEFAULT_SETTINGS, HISTORY_LIMIT, PROFILE_VERSION } from './profile';
 export type { MatchSummary, Profile, Settings } from './profile';

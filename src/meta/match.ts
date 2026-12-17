@@ -6,6 +6,8 @@ import { TACTIC_IDS, isTacticId } from '../shared/tactics';
 import type { TacticId } from '../shared/tactics';
 import { BOT_LEVELS } from '../shared/types';
 import type { BotLevel, EndReason, PlayerInfo, TimeControlId } from '../shared/types';
+import { applyEloGame, botElo, MIN_RATED_PLIES, sanitizeOpponentElo } from './elo';
+import type { EloChange } from './elo';
 import { leagueIndexFor, LEAGUES } from './leagues';
 import type { League } from './leagues';
 import { masteryFor } from './mastery';
@@ -41,6 +43,11 @@ export interface MatchOutcomeInput {
   plies: number;
   durationMs: number;
   timeControl: TimeControlId;
+  /**
+   * Nivel que de verdad jugó contra ti, para el Elo (p. ej. 4 si Stockfish no cargó y el nivel 5
+   * lo jugó el plan B). Sin indicar, `botLevel`.
+   */
+  botEloLevel?: BotLevel;
 }
 
 export interface MatchRewards {
@@ -63,6 +70,8 @@ export interface MatchRewards {
    * Incluye el estreno (bronce) de las de `newTactics`; filtra `mastery >= 2` si solo quieres plata y oro.
    */
   masteryUps: Array<{ id: TacticId; mastery: Mastery }>;
+  /** Cambio de Elo; null si la partida no contó (anulada por terminar antes de la segunda jugada). */
+  elo: EloChange | null;
 }
 
 /**
@@ -161,6 +170,22 @@ export function resolveMatch(
     if (total > 0) tactics[id] = total;
   }
 
+  // ── Elo (Glicko-2) ──
+  // Una partida que acaba antes de que ambos hayan movido (el rival se va nada más entrar, etc.)
+  // no cuenta, como en Lichess. El rival: el bot con su Elo fijo, o lo que mandó por la red.
+  const plies = clampPlies(data.plies);
+  let elo = profile.elo;
+  let eloChange: EloChange | null = null;
+  if (plies >= MIN_RATED_PLIES) {
+    const opponentElo =
+      ctx.mode === 'bot'
+        ? botElo(isBotLevel(data.botEloLevel) ? data.botEloLevel : ctx.botLevel)
+        : sanitizeOpponentElo(opponent.rating, opponent.ratingRd);
+    const applied = applyEloGame(profile.elo, opponentElo, outcome, at);
+    elo = applied.state;
+    eloChange = applied.change;
+  }
+
   // ── Historial ──
   const summary = makeSummary({
     at,
@@ -170,15 +195,18 @@ export function resolveMatch(
     outcome,
     reason,
     trophiesDelta,
-    plies: clampPlies(data.plies),
+    plies,
     durationMs: clampDuration(data.durationMs),
     timeControl: isTimeControlId(data.timeControl) ? data.timeControl : profile.lastTimeControl,
+    ratingBefore: eloChange?.before,
+    ratingAfter: eloChange?.after,
   });
 
   const next: Profile = {
     ...profile,
     trophies: trophiesAfter,
     bestTrophies,
+    elo,
     stats,
     tactics: gained.size > 0 ? tactics : profile.tactics,
     unlocked:
@@ -205,6 +233,7 @@ export function resolveMatch(
       streak,
       newTactics,
       masteryUps,
+      elo: eloChange,
     },
   };
 }

@@ -1,6 +1,8 @@
 // Componentes compartidos por todas las pantallas. Estilos en ./components.css.
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { formatElo, PROVISIONAL_RD } from '../../meta';
+import type { PlayerInfo } from '../../shared/types';
 import { back } from '../nav';
 import { audio, haptic, toasts } from '../services';
 import './components.css';
@@ -72,6 +74,39 @@ export function TrophyIcon(props: { size?: number }) {
         fill="currentColor"
       />
     </svg>
+  );
+}
+
+/**
+ * Elo de partidas en una píldora: «Elo 1500?» (el «?» = aún provisional). Para el rival sin Elo
+ * (versión antigua del juego) no se pinta nada.
+ */
+export function EloTag(props: { rating?: number; provisional?: boolean; testId?: string; compact?: boolean; class?: string }) {
+  if (typeof props.rating !== 'number' || !Number.isFinite(props.rating)) return null;
+  const text = formatElo(props.rating, !!props.provisional);
+  return (
+    <span
+      class={`elo-tag tabular${props.compact ? ' elo-tag--compact' : ''}${props.class ? ` ${props.class}` : ''}`}
+      data-testid={props.testId}
+      aria-label={`Elo ${text}${props.provisional ? ' (provisional)' : ''}`}
+    >
+      <span class="elo-tag__label">Elo</span>
+      {text}
+    </span>
+  );
+}
+
+/** Elo de un jugador tal como lo presenta (rival o yo): provisional si su RD es alto. */
+export function PlayerElo(props: { info: PlayerInfo; testId?: string; compact?: boolean; class?: string }) {
+  const { rating, ratingRd } = props.info;
+  return (
+    <EloTag
+      rating={rating}
+      provisional={(ratingRd ?? PROVISIONAL_RD + 1) > PROVISIONAL_RD}
+      testId={props.testId}
+      compact={props.compact}
+      class={props.class}
+    />
   );
 }
 

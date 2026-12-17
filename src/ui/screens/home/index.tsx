@@ -1,10 +1,10 @@
 // Inicio: logotipo con el escuadrón vivo, tarjeta del jugador, ritmo y los botones de juego.
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button, TrophyIcon } from '../../components';
+import { Button, EloTag, TrophyIcon } from '../../components';
 import { LeagueBadge } from '../../components/league';
 import { go, type Route } from '../../nav';
-import { audio, canInstall, haptic, needsIosInstallHint, profile, promptInstall, store, toast } from '../../services';
+import { audio, canInstall, elo, haptic, needsIosInstallHint, profile, promptInstall, store, toast } from '../../services';
 import { leagueFor, nextLeague } from '../../../meta';
 import { TIME_CONTROLS, type TimeControlId } from '../../../shared/types';
 import { BotSheet } from './bot-sheet';
@@ -89,6 +89,7 @@ function Hero() {
 
 function PlayerCard() {
   const p = profile.value;
+  const e = elo.value;
   const league = leagueFor(p.trophies);
   const next = nextLeague(p.trophies);
   const span = next ? next.minTrophies - league.minTrophies : 1;
@@ -113,8 +114,11 @@ function PlayerCard() {
             {p.trophies}
           </span>
         </span>
-        <span class="home-player__league" style={{ color: `var(--${league.accent})` }}>
-          {league.name}
+        <span class="home-player__row">
+          <span class="home-player__league" style={{ color: `var(--${league.accent})` }}>
+            {league.name}
+          </span>
+          <EloTag rating={e.rating} provisional={e.provisional} testId="home-elo" />
         </span>
         <span class="home-player__bar" aria-hidden="true">
           <span

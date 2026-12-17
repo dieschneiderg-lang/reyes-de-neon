@@ -1,6 +1,6 @@
 // HUD de la partida: barras de jugador (nombre, trofeos, capturas, reloj) y burbuja de emote.
 import { useEffect, useState } from 'preact/hooks';
-import { TrophyIcon } from '../../components';
+import { PlayerElo, TrophyIcon } from '../../components';
 import { EmoteIcon } from '../../components/emotes';
 import type { EmoteShow, NetView } from '../../game/controller';
 import { formatClock, groupCaptured, linkQuality, materialLead } from '../../game/format';
@@ -78,6 +78,7 @@ export function PlayerBar(props: {
             <TrophyIcon size={14} />
             {props.player.trophies}
           </span>
+          <PlayerElo info={props.player} compact testId={`elo-${props.side}`} class="match-bar__elo" />
           {props.net ? <LinkMeter net={props.net} /> : null}
           {props.thinking ? <span class="match-bar__thinking">pensando…</span> : null}
         </div>

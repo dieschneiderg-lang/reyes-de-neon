@@ -97,3 +97,34 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet__scrim, .sheet__panel, .toast { animation: none; }
 }
+
+/* Elo de partidas: píldora pequeña, en violeta para no confundirse con los trofeos (oro). */
+.elo-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(var(--violet-rgb), 0.55);
+  background: rgba(var(--violet-rgb), 0.14);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.elo-tag__label {
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--violet);
+  text-transform: uppercase;
+}
+.elo-tag--compact {
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+}
+.elo-tag--compact .elo-tag__label {
+  font-size: 0.62rem;
+}

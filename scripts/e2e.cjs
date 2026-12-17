@@ -182,6 +182,13 @@ async function onlineGame(browser) {
   const tw = (await W.page.textContent(tid('result-title'))).trim();
   const tk = (await K.page.textContent(tid('result-title'))).trim();
   ok('mate: gana blancas y pierde negras', /victoria/i.test(tw) && /derrota/i.test(tk), `blancas «${tw}», negras «${tk}»`);
+  // Elo: el ganador sube, el perdedor baja (y se ve en la pantalla de resultado).
+  const dw = (await W.page.textContent(tid('result-elo-delta'))).trim();
+  const dk = (await K.page.textContent(tid('result-elo-delta'))).trim();
+  ok('Elo: el ganador sube y el perdedor baja', /^\+\d+$/.test(dw) && /^−\d+$/.test(dk), `ganador ${dw}, perdedor ${dk}`);
+  const eloW = parseInt((await W.page.textContent(tid('result-elo'))).replace(/\D+/g, ''), 10);
+  const eloK = parseInt((await K.page.textContent(tid('result-elo'))).replace(/\D+/g, ''), 10);
+  ok('Elo nuevo coherente (1500 ± delta)', eloW === 1500 + parseInt(dw.slice(1), 10) && eloK === 1500 - parseInt(dk.slice(1), 10), `${eloW} / ${eloK}`);
   await sleep(1500);
   await W.page.screenshot({ path: `${OUT}/7-online-victoria.png` });
   await K.page.screenshot({ path: `${OUT}/8-online-derrota.png` });
@@ -193,6 +200,15 @@ async function onlineGame(browser) {
   const rw = await waitState(W.page, (s) => s.phase === 'playing' && s.ply === 0, 20000, 'revancha');
   const rk = await waitState(K.page, (s) => s.phase === 'playing' && s.ply === 0, 20000, 'revancha');
   ok('revancha con colores cambiados', rw.me === 'b' && rk.me === 'w', `antes blancas ahora ${rw.me}; antes negras ahora ${rk.me}`);
+  // La revancha no cuenta dos veces la partida anterior y cada uno ve el Elo NUEVO del otro.
+  const savedElo = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('reyes-de-neon:perfil') || '{}').elo);
+  const ew = await savedElo(W.page);
+  const ek = await savedElo(K.page);
+  ok('revancha: una sola partida con Elo en cada lado', ew?.games === 1 && ek?.games === 1, `ganador ${ew?.games}, perdedor ${ek?.games}`);
+  ok('revancha: rating guardado = el de la pantalla', Math.round(ew?.rating) === eloW && Math.round(ek?.rating) === eloK);
+  const oppW = (await W.page.textContent(tid('elo-opp'))) || '';
+  const oppK = (await K.page.textContent(tid('elo-opp'))) || '';
+  ok('revancha: el HUD muestra el Elo nuevo del rival', oppW.includes(String(eloK)) && oppK.includes(String(eloW)), `«${oppW}» / «${oppK}»`);
 
   // El invitado cierra el navegador a media partida: el otro no se queda colgado.
   await B.ctx.close();

@@ -408,6 +408,37 @@ describe('GameController online', () => {
     guest.ctl.destroy();
   });
 
+  it('Elo: tras el mate el ganador sube y el perdedor baja; la revancha usa el Elo nuevo y no cuenta doble', async () => {
+    const { host, guest } = await onlinePair();
+    for (let i = 0; i < OPENING.length; i++) {
+      byColor(host, guest, i % 2 === 0 ? 'w' : 'b').ctl.tryUci(OPENING[i]);
+      await advance(200);
+    }
+    const winner = byColor(host, guest, 'b');
+    const loser = byColor(host, guest, 'w');
+    const up = winner.ctl.rewards.value?.elo;
+    const down = loser.ctl.rewards.value?.elo;
+    expect(up && up.delta > 0).toBe(true);
+    expect(down && down.delta < 0).toBe(true);
+    expect(winner.store.get().elo.games).toBe(1);
+    expect(loser.store.get().elo.games).toBe(1);
+    // Cada uno avisa al otro de su Elo nuevo (para la revancha).
+    await advance(1_500);
+    winner.ctl.requestRematch();
+    await advance(200);
+    loser.ctl.requestRematch();
+    await advance(300);
+    expect(winner.ctl.opponent.value.rating).toBe(down?.after);
+    expect(loser.ctl.opponent.value.rating).toBe(up?.after);
+    // La revancha no vuelve a aplicar la partida anterior: nada cambia hasta que acabe la nueva.
+    await advance(3_200);
+    expect(winner.store.get().elo.games).toBe(1);
+    expect(loser.store.get().elo.games).toBe(1);
+    expect(winner.store.get().history).toHaveLength(1);
+    host.ctl.destroy();
+    guest.ctl.destroy();
+  });
+
   it('tablas acordadas', async () => {
     const { host, guest } = await onlinePair();
     host.ctl.offerDraw();

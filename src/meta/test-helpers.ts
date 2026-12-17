@@ -91,6 +91,13 @@ export function profileProblems(profile: Profile): string[] {
   check(isCount(p.trophies) && p.trophies <= MAX_TROPHIES, 'trophies');
   check(isCount(p.bestTrophies) && p.bestTrophies <= MAX_TROPHIES && p.bestTrophies >= p.trophies, 'bestTrophies');
 
+  const e = p.elo;
+  check(Number.isFinite(e.rating) && e.rating >= 100 && e.rating <= 4000, 'elo.rating');
+  check(Number.isFinite(e.rd) && e.rd >= 45 && e.rd <= 350, 'elo.rd');
+  check(Number.isFinite(e.vol) && e.vol > 0 && e.vol <= 0.2, 'elo.vol');
+  check(isCount(e.games) && isCount(e.peak) && e.peak <= 4000 && isCount(e.lastAt), 'elo: contadores');
+  check(Object.keys(e).length === 6, 'elo: claves de más');
+
   const s = p.stats;
   for (const key of ['games', 'wins', 'losses', 'draws', 'streak', 'bestStreak', 'onlineGames', 'botGames', 'mates'] as const) {
     check(isCount(s[key]), `stats.${key}`);
@@ -147,9 +154,18 @@ export function profileProblems(profile: Profile): string[] {
     check(isCount(m.plies), `${where}.plies`);
     check(isCount(m.durationMs), `${where}.durationMs`);
     check(isTimeControlId(m.timeControl), `${where}.timeControl`);
+    const hasElo = 'ratingBefore' in m || 'ratingAfter' in m || 'ratingDelta' in m;
+    if (hasElo) {
+      check(
+        Number.isInteger(m.ratingBefore) &&
+          Number.isInteger(m.ratingAfter) &&
+          m.ratingDelta === (m.ratingAfter as number) - (m.ratingBefore as number),
+        `${where}: Elo incoherente`,
+      );
+    }
   });
 
-  check(Object.keys(p).length === 15, 'perfil: claves de más o de menos');
+  check(Object.keys(p).length === 16, 'perfil: claves de más o de menos');
   // La liga siempre se puede calcular.
   check(typeof leagueFor(p.trophies).name === 'string', 'liga');
   return problems;

@@ -81,6 +81,9 @@ export interface HelloMsg {
   epoch: string;
   name: string;
   trophies: number;
+  /** Elo (opcional: las versiones antiguas no lo mandan y no pasa nada). */
+  rating?: number;
+  rd?: number;
 }
 export interface WelcomeMsg {
   t: 'welcome';
@@ -88,6 +91,8 @@ export interface WelcomeMsg {
   name: string;
   trophies: number;
   tc: TimeControlId;
+  rating?: number;
+  rd?: number;
 }
 export interface RejectMsg {
   t: 'reject';
@@ -169,6 +174,8 @@ export interface MeMsg {
   t: 'me';
   name: string;
   trophies: number;
+  rating?: number;
+  rd?: number;
 }
 /** Estado completo de la partida, para resincronizar. `game` solo lo manda el anfitrión. */
 export interface SyncMsg {
@@ -242,12 +249,51 @@ export function sanitizeTrophies(raw: unknown): number | null {
   return Math.min(MAX_TROPHIES, Math.max(0, Math.round(raw)));
 }
 
+/** Límites del Elo que se acepta (y se manda): rating 100–4000, RD 30–350. */
+export const MIN_RATING = 100;
+export const MAX_RATING = 4000;
+export const MIN_RATING_RD = 30;
+export const MAX_RATING_RD = 350;
+
+/**
+ * Elo saneado: número finito saturado a los límites (redondeado). Sin rating utilizable → `{}`
+ * (el rival se tratará como un desconocido); con rating pero sin RD válido → RD máximo.
+ */
+export function sanitizeElo(rating: unknown, rd: unknown): { rating?: number; rd?: number } {
+  if (typeof rating !== 'number' || !Number.isFinite(rating)) return {};
+  const r = Math.min(MAX_RATING, Math.max(MIN_RATING, Math.round(rating)));
+  const d =
+    typeof rd === 'number' && Number.isFinite(rd) ? Math.min(MAX_RATING_RD, Math.max(MIN_RATING_RD, Math.round(rd))) : MAX_RATING_RD;
+  return { rating: r, rd: d };
+}
+
 /** Sanea los datos del jugador LOCAL antes de enviarlos (la UI también puede equivocarse). */
 export function cleanPlayerInfo(me: PlayerInfo | null | undefined): PlayerInfo {
-  return {
+  const info: PlayerInfo = {
     name: sanitizeName(me?.name, DEFAULT_PLAYER_NAME),
     trophies: sanitizeTrophies(me?.trophies) ?? 0,
   };
+  const elo = sanitizeElo(me?.rating, me?.ratingRd);
+  if (elo.rating !== undefined) {
+    info.rating = elo.rating;
+    info.ratingRd = elo.rd;
+  }
+  return info;
+}
+
+/** De los campos de un mensaje a PlayerInfo (el Elo solo si vino). */
+export function playerInfoOf(msg: { name: string; trophies: number; rating?: number; rd?: number }): PlayerInfo {
+  const info: PlayerInfo = { name: msg.name, trophies: msg.trophies };
+  if (msg.rating !== undefined) {
+    info.rating = msg.rating;
+    info.ratingRd = msg.rd ?? MAX_RATING_RD;
+  }
+  return info;
+}
+
+/** Campos de Elo para un mensaje saliente (ninguno si no hay Elo). */
+export function eloFields(info: PlayerInfo): { rating?: number; rd?: number } {
+  return sanitizeElo(info.rating, info.ratingRd);
 }
 
 // ── Validadores básicos ─────────────────────────────────────────────────────
@@ -357,14 +403,14 @@ function parseUnsafe(value: unknown): IncomingMessage | null {
       if (m.v !== PROTOCOL_VERSION) return { t: 'alien', v: m.v };
       const trophies = sanitizeTrophies(m.trophies);
       if (!isToken(m.sid) || !isToken(m.epoch) || typeof m.name !== 'string' || trophies === null) return null;
-      return { t: 'hello', v: m.v, sid: m.sid, epoch: m.epoch, name: sanitizeName(m.name), trophies };
+      return { t: 'hello', v: m.v, sid: m.sid, epoch: m.epoch, name: sanitizeName(m.name), trophies, ...sanitizeElo(m.rating, m.rd) };
     }
     case 'welcome': {
       if (!isInt(m.v, 0, 1_000_000)) return null;
       if (m.v !== PROTOCOL_VERSION) return { t: 'alien', v: m.v };
       const trophies = sanitizeTrophies(m.trophies);
       if (typeof m.name !== 'string' || trophies === null || !isTimeControlId(m.tc)) return null;
-      return { t: 'welcome', v: m.v, name: sanitizeName(m.name), trophies, tc: m.tc };
+      return { t: 'welcome', v: m.v, name: sanitizeName(m.name), trophies, tc: m.tc, ...sanitizeElo(m.rating, m.rd) };
     }
     case 'reject':
       if (m.reason !== 'full' && m.reason !== 'version') return null;
@@ -421,7 +467,7 @@ function parseUnsafe(value: unknown): IncomingMessage | null {
     case 'me': {
       const trophies = sanitizeTrophies(m.trophies);
       if (typeof m.name !== 'string' || trophies === null) return null;
-      return { t: 'me', name: sanitizeName(m.name), trophies };
+      return { t: 'me', name: sanitizeName(m.name), trophies, ...sanitizeElo(m.rating, m.rd) };
     }
     case 'sync': {
       if (m.g !== null && !isToken(m.g)) return null;

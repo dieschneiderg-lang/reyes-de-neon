@@ -2,7 +2,7 @@
 // pantalla encendida e instalación. Todas las pantallas importan de aquí.
 import { computed, effect, signal } from '@preact/signals';
 import { createAudio } from '../audio';
-import { ProfileStore, type Profile, type Settings } from '../meta';
+import { ProfileStore, type EloView, type Profile, type Settings } from '../meta';
 import { BOARD_THEMES, type BoardTheme } from '../shared/themes';
 
 // ── Perfil ────────────────────────────────────────────────────────────────────
@@ -17,6 +17,12 @@ store.subscribe((p) => {
 });
 
 export const settings = computed<Settings>(() => profile.value.settings);
+
+/** Elo de partidas para enseñar (redondeado, con «?» si es provisional). Se recalcula con el perfil. */
+export const elo = computed<EloView>(() => {
+  void profile.value; // dependencia: cambia con cada partida
+  return store.elo();
+});
 
 /** Tema de tablero equipado. */
 export const equippedTheme = computed<BoardTheme>(

@@ -9,6 +9,8 @@ import { TACTIC_IDS } from '../shared/tactics';
 import type { TacticId } from '../shared/tactics';
 import { DEFAULT_TIME_CONTROL, TIME_CONTROLS } from '../shared/types';
 import type { BotLevel, EmoteId, EndReason, TimeControlId } from '../shared/types';
+import { normalizeElo } from './elo';
+import type { EloState } from './elo';
 import { randomDefaultName, sanitizeName } from './names';
 import { MAX_TROPHIES, sanitizeTrophies } from './trophies';
 import type { Outcome } from './trophies';
@@ -39,6 +41,10 @@ export interface MatchSummary {
   plies: number;
   durationMs: number;
   timeControl: TimeControlId;
+  /** Elo antes y después (redondeados) y su diferencia. Faltan en partidas sin rating o antiguas. */
+  ratingBefore?: number;
+  ratingAfter?: number;
+  ratingDelta?: number;
 }
 
 export interface Profile {
@@ -48,6 +54,8 @@ export interface Profile {
   createdAt: number;
   trophies: number;
   bestTrophies: number;
+  /** Elo de partidas (Glicko-2). Los perfiles antiguos sin él empiezan en 1500 provisional. */
+  elo: EloState;
   stats: {
     games: number;
     wins: number;
@@ -221,7 +229,20 @@ export function makeSummary(fields: MatchSummary): MatchSummary {
   const { at, mode, botLevel, opponentName, outcome, reason, trophiesDelta, plies, durationMs, timeControl } = fields;
   const rest = { opponentName, outcome, reason, trophiesDelta, plies, durationMs, timeControl };
   // `botLevel` solo existe en partidas contra el bot (y no se guarda como `undefined`).
-  return mode === 'bot' && botLevel !== undefined ? { at, mode, botLevel, ...rest } : { at, mode, ...rest };
+  const summary: MatchSummary =
+    mode === 'bot' && botLevel !== undefined ? { at, mode, botLevel, ...rest } : { at, mode, ...rest };
+  // El Elo va entero o no va (partidas sin rating o guardadas por versiones antiguas).
+  const { ratingBefore, ratingAfter } = fields;
+  if (isRatingValue(ratingBefore) && isRatingValue(ratingAfter)) {
+    summary.ratingBefore = Math.round(ratingBefore);
+    summary.ratingAfter = Math.round(ratingAfter);
+    summary.ratingDelta = summary.ratingAfter - summary.ratingBefore;
+  }
+  return summary;
+}
+
+function isRatingValue(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10_000;
 }
 
 /** Nombre con el que se guarda a un rival que no trae uno válido. */
@@ -244,6 +265,8 @@ function normalizeSummary(value: unknown): MatchSummary | null {
     plies: clampPlies(value.plies),
     durationMs: clampDuration(value.durationMs),
     timeControl: value.timeControl,
+    ratingBefore: isRatingValue(value.ratingBefore) ? value.ratingBefore : undefined,
+    ratingAfter: isRatingValue(value.ratingAfter) ? value.ratingAfter : undefined,
   });
 }
 
@@ -333,6 +356,7 @@ export function normalizeProfile(data: RawProfile, env: ProfileEnv): Profile {
     createdAt: createdAt > 0 ? createdAt : timestamp(env),
     trophies,
     bestTrophies,
+    elo: normalizeElo(data.elo),
     stats: normalizeStats(data.stats),
     tactics: normalizeTactics(data.tactics),
     unlocked: { themes, emotes },

@@ -1,6 +1,6 @@
 // Panel de resultado: veredicto, trofeos con contador, progreso de liga, desbloqueos, racha y tácticas.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, TrophyIcon } from '../../components';
+import { Button, EloTag, TrophyIcon } from '../../components';
 import { EmoteIcon } from '../../components/emotes';
 import { LeagueBadge } from '../../components/league';
 import type { RematchState } from '../../game/controller';
@@ -33,6 +33,11 @@ function useCountUp(from: number, to: number, ms: number, instant: boolean): num
     };
   }, [from, to, ms, instant]);
   return value;
+}
+
+/** +12 / −8 / ±0 (con signo menos tipográfico). */
+function signedDelta(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0';
 }
 
 function rematchLabel(state: RematchState, bot: boolean): string {
@@ -105,9 +110,24 @@ export function ResultPanel(props: {
                   class={`match-result__delta tabular ${delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : ''}`}
                   data-testid="result-delta"
                 >
-                  {delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '±0'}
+                  {signedDelta(delta)}
                 </span>
               </div>
+              {r.elo ? (
+                <div class="match-result__elo" aria-label="Elo">
+                  <EloTag rating={r.elo.after} provisional={r.elo.provisional} testId="result-elo" />
+                  <span
+                    class={`match-result__elo-delta tabular ${r.elo.delta > 0 ? 'is-up' : r.elo.delta < 0 ? 'is-down' : ''}`}
+                    data-testid="result-elo-delta"
+                  >
+                    {signedDelta(r.elo.delta)}
+                  </span>
+                </div>
+              ) : (
+                <p class="match-result__note" data-testid="result-elo-unrated">
+                  Sin Elo: la partida acabó antes de que movierais los dos.
+                </p>
+              )}
               <div class="match-result__league">
                 <LeagueBadge league={league} size={34} />
                 <div class="match-result__league-info">

@@ -3,11 +3,21 @@ import { useEffect, useState } from 'preact/hooks';
 import { EMOTE_NAMES, LEAGUES, NAME_MAX_LENGTH, leagueFor, nextLeague, nextUnlock, sanitizeName, type MatchSummary } from '../../../meta';
 import { BOARD_THEMES, BOARD_THEME_IDS, type BoardTheme, type BoardThemeId } from '../../../shared/themes';
 import { BOT_LEVELS, TIME_CONTROLS } from '../../../shared/types';
-import { TopBar, TrophyIcon } from '../../components';
+import { Button, EloTag, Sheet, TopBar, TrophyIcon } from '../../components';
 import { EmoteIcon } from '../../components/emotes';
 import { LeagueBadge, leagueColorVar } from '../../components/league';
-import { audio, haptic, profile, store, toast } from '../../services';
-import { OUTCOME_LABELS, leagueProgress, shortReason, themeRequirement, timeAgo, unlocksInLeague, winRate } from './logic';
+import { audio, elo, haptic, profile, store, toast } from '../../services';
+import {
+  OUTCOME_LABELS,
+  eloSeries,
+  leagueProgress,
+  shortReason,
+  sparkPoints,
+  themeRequirement,
+  timeAgo,
+  unlocksInLeague,
+  winRate,
+} from './logic';
 import './profile.css';
 
 // ── Cabecera: apodo, trofeos, liga ────────────────────────────────────────────
@@ -96,6 +106,102 @@ function Header() {
         )}
       </p>
       <NameEditor />
+    </section>
+  );
+}
+
+// ── Elo de partidas ───────────────────────────────────────────────────────────
+
+const SPARK_W = 300;
+const SPARK_H = 64;
+
+/** Nota honesta sobre qué mide (y qué no) el Elo del juego. */
+export function EloInfoSheet(props: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={props.open} onClose={props.onClose} title="¿Qué es mi Elo?">
+      <div class="profile-eloinfo" data-testid="elo-info">
+        <p>
+          Es un número que mide tu nivel en las partidas de este juego. Sube cuando ganas y baja cuando pierdes, más o
+          menos según lo fuerte que sea tu rival.
+        </p>
+        <p>
+          Se calcula con <b>Glicko-2</b>, el mismo sistema que usa Lichess: empiezas en <b>1500</b> y, mientras el juego
+          todavía no te conoce bien, sale con un <b>«?»</b> (rating provisional) y se mueve mucho. Tras unas cuantas
+          partidas se asienta.
+        </p>
+        <p>
+          Se guarda <b>solo en este teléfono</b> y se mide contra tus amigos y contra los bots (cada bot tiene un Elo fijo,
+          estimado enfrentándolo a Stockfish). Todos los ritmos (Bala, Turbo, Blitz) cuentan para el mismo Elo.
+        </p>
+        <p>
+          <b>No es comparable</b> con tu Elo de Lichess, Chess.com o la FIDE: cada sitio tiene su propia población de
+          jugadores, su sistema y su punto de partida, y aquí la población sois tú, tus amigos y los bots.
+        </p>
+        <p class="profile-eloinfo__dim">
+          Los trofeos son otra cosa: miden tu progreso y nunca bajan de golpe. El «Rating de práctica» de los ejercicios
+          también va aparte.
+        </p>
+      </div>
+      <Button variant="violet" block testId="elo-info-close" onClick={props.onClose}>
+        Entendido
+      </Button>
+    </Sheet>
+  );
+}
+
+function EloPanel() {
+  const e = elo.value;
+  const series = eloSeries(profile.value.history);
+  const [info, setInfo] = useState(false);
+  return (
+    <section class="profile-sec profile-elo panel" data-testid="profile-elo-panel">
+      <div class="profile-elo__top">
+        <div class="profile-elo__main">
+          <span class="profile-elo__label">Tu Elo</span>
+          <span class="profile-elo__value display tabular" data-testid="profile-elo">
+            {e.rating}
+            {e.provisional ? <span class="profile-elo__q">?</span> : null}
+          </span>
+          <span class="profile-elo__sub">{e.provisional ? 'Provisional: aún te estamos midiendo' : 'Asentado'}</span>
+        </div>
+        <div class="profile-elo__facts">
+          <span class="tabular" data-testid="profile-elo-peak">
+            Pico: <b>{e.peak > 0 ? e.peak : '—'}</b>
+          </span>
+          <span class="tabular" data-testid="profile-elo-games">
+            Con Elo: <b>{e.games}</b>
+          </span>
+          <span class="tabular">
+            Margen: <b>±{Math.round(e.rd * 2)}</b>
+          </span>
+        </div>
+      </div>
+      {series.length >= 2 ? (
+        <svg
+          class="profile-elo__spark"
+          viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`Evolución de tu Elo en las últimas ${series.length - 1} partidas: de ${series[0]} a ${series[series.length - 1]}`}
+          data-testid="profile-elo-chart"
+        >
+          <polyline class="profile-elo__line" points={sparkPoints(series, SPARK_W, SPARK_H)} />
+        </svg>
+      ) : (
+        <p class="profile-elo__empty">Juega unas partidas y aquí verás cómo evoluciona.</p>
+      )}
+      <button
+        type="button"
+        class="profile-elo__help"
+        data-testid="elo-info-open"
+        onClick={() => {
+          audio.play('ui-open');
+          setInfo(true);
+        }}
+      >
+        ¿Qué es mi Elo?
+      </button>
+      <EloInfoSheet open={info} onClose={() => setInfo(false)} />
     </section>
   );
 }
@@ -301,6 +407,10 @@ function Road() {
 
 // ── Historial ─────────────────────────────────────────────────────────────────
 
+function signed(n: number): string {
+  return n === 0 ? '±0' : n > 0 ? `+${n}` : `−${Math.abs(n)}`;
+}
+
 function modeLabel(m: MatchSummary): string {
   if (m.mode === 'bot') return m.botLevel ? `Bot ${BOT_LEVELS[m.botLevel].name}` : 'Bot';
   return 'Online';
@@ -326,9 +436,20 @@ function History() {
                 </span>
                 <span class="profile-match__ago">{timeAgo(m.at, now)}</span>
               </span>
-              <span class="profile-match__delta display tabular">
-                {m.trophiesDelta === 0 ? '±0' : m.trophiesDelta > 0 ? `+${m.trophiesDelta}` : `−${Math.abs(m.trophiesDelta)}`}
-                <TrophyIcon size={14} />
+              <span class="profile-match__deltas">
+                <span class="profile-match__delta display tabular">
+                  {signed(m.trophiesDelta)}
+                  <TrophyIcon size={14} />
+                </span>
+                {typeof m.ratingDelta === 'number' ? (
+                  <span
+                    class={`profile-match__elo tabular${m.ratingDelta > 0 ? ' is-up' : m.ratingDelta < 0 ? ' is-down' : ''}`}
+                    data-testid="history-elo-delta"
+                    aria-label={`Elo ${signed(m.ratingDelta)}`}
+                  >
+                    {signed(m.ratingDelta)} <EloTag rating={m.ratingAfter} compact />
+                  </span>
+                ) : null}
               </span>
             </li>
           ))}
@@ -344,6 +465,7 @@ export function ProfileScreen() {
       <TopBar title="Tu perfil" tone="magenta" />
       <div class="profile__body">
         <Header />
+        <EloPanel />
         <Stats />
         <ThemePicker />
         <Road />

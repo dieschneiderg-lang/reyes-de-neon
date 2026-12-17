@@ -107,6 +107,10 @@
 .home-player__league {
   font-size: var(--fs-sm);
   font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-player__bar {
   position: relative;
@@ -324,6 +328,12 @@
 .home-bot__name {
   font-size: var(--fs-md);
   color: var(--tone);
+}
+.home-bot__elo {
+  margin-left: var(--sp-2);
+  vertical-align: 2px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .home-bot__lvl {
   font-family: var(--font-body);

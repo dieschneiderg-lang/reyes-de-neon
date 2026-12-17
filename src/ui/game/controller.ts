@@ -11,7 +11,7 @@
  */
 import { batch, signal, type Signal } from '@preact/signals';
 import { Match, Rules, type MatchSnapshot } from '../../core';
-import type { MatchRewards, ProfileStore } from '../../meta';
+import { BOT_ELO, BOT_RD, type MatchRewards, type ProfileStore } from '../../meta';
 import { NET_TIMING, type NetSession, type NetStatus, type StartInfo } from '../../net';
 import { Emitter } from '../../shared/emitter';
 import type { AudioPort, MusicMood, SfxId } from '../../shared/sfx';
@@ -254,7 +254,12 @@ export class GameController {
       this.params = {
         myColor,
         timeControl: TIME_CONTROLS[setup.timeControl] ?? TIME_CONTROLS.turbo,
-        opponent: { name: BOT_LEVELS[setup.level].name, trophies: Math.max(0, BOT_TROPHIES[setup.level] + jitter) },
+        opponent: {
+          name: BOT_LEVELS[setup.level].name,
+          trophies: Math.max(0, BOT_TROPHIES[setup.level] + jitter),
+          rating: BOT_ELO[setup.level],
+          ratingRd: BOT_RD,
+        },
         playStartAt: this.now() + BOT_INTRO_MS,
         gameId: null,
         countStepMs: BOT_COUNT_STEP_MS,
@@ -429,7 +434,8 @@ export class GameController {
     return {
       myColor: start.youAre,
       timeControl: start.timeControl,
-      opponent: { name: start.opponent.name, trophies: start.opponent.trophies },
+      // Foto del rival al EMPEZAR: su Elo de antes de esta partida, aunque luego mande el nuevo.
+      opponent: { ...start.opponent },
       playStartAt: receivedAt + Math.max(0, start.startsInMs),
       gameId: start.gameId,
       countStepMs: ONLINE_COUNT_STEP_MS,
@@ -818,12 +824,23 @@ export class GameController {
         plies: snap.ply,
         durationMs: this.playStartedAt === null ? 0 : Math.max(0, this.now() - this.playStartedAt),
         timeControl: this.params.timeControl.id,
+        // Si Stockfish no cargó, el nivel 5 lo jugó el plan B (nivel 4): el Elo se calcula contra ese.
+        botEloLevel: this.botLevel === 5 && this.botStatus.value === 'fallback' ? 4 : undefined,
       });
     } catch (err) {
       console.error('[game] no se pudo guardar el resultado', err);
     }
     this.rewards.value = rewards;
     this.me.value = this.store.playerInfo();
+    // El rival se entera de tus trofeos y Elo nuevos (para la revancha). Cada lado aplica SU
+    // resultado una sola vez por partida (`applied`), así que esto no cuenta nada dos veces.
+    if (rewards && !this.destroyed) {
+      try {
+        this.session?.updateMe(this.me.value);
+      } catch (err) {
+        console.error('[game] no se pudo avisar al rival del perfil nuevo', err);
+      }
+    }
 
     if (!this.quiet) {
       if (result.reason === 'timeout' || result.reason === 'timeout-insufficient') this.sfx('flag');

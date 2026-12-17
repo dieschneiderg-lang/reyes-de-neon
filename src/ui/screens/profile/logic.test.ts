@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, UNLOCKS } from '../../../meta';
-import { leagueProgress, shortReason, themeRequirement, timeAgo, unlocksInLeague, winRate } from './logic';
+import { eloSeries, leagueProgress, shortReason, sparkPoints, themeRequirement, timeAgo, unlocksInLeague, winRate } from './logic';
 
 describe('timeAgo', () => {
   const now = 1_000_000_000_000;
@@ -50,5 +50,27 @@ describe('camino de trofeos', () => {
     expect(leagueProgress(75, 0)).toBe(0.5);
     expect(leagueProgress(5000, LEAGUES.length - 1)).toBe(1);
     expect(leagueProgress(-10, 0)).toBe(0);
+  });
+});
+
+describe('evolución del Elo', () => {
+  it('ordena de antigua a reciente y se salta las partidas sin Elo', () => {
+    const history = [
+      { ratingBefore: 1520, ratingAfter: 1510 },
+      {},
+      { ratingBefore: 1500, ratingAfter: 1520 },
+    ];
+    expect(eloSeries(history)).toEqual([1500, 1520, 1510]);
+    expect(eloSeries([{}, {}])).toEqual([]);
+  });
+  it('los puntos caen dentro de la caja', () => {
+    const pts = sparkPoints([1500, 1600, 1400], 100, 40, 4).split(' ').map((p) => p.split(',').map(Number));
+    expect(pts).toHaveLength(3);
+    expect(pts[0][0]).toBe(4);
+    expect(pts[2][0]).toBe(96);
+    expect(pts[1][1]).toBe(4); // el máximo arriba
+    expect(pts[2][1]).toBe(36); // el mínimo abajo
+    expect(sparkPoints([], 100, 40)).toBe('');
+    expect(sparkPoints([1500], 100, 40)).toBe('50,20');
   });
 });
