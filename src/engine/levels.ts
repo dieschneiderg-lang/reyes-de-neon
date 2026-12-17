@@ -1,5 +1,6 @@
 /**
- * Los cuatro niveles del bot.
+ * Los niveles del bot que juega el motor propio (del 1 al 4; el 5 es Stockfish y aquí solo
+ * figura como plan B, con la misma configuración que el 4).
  *
  * Niveles 3 («Torre») y 4 («Rey»): el motor de verdad, con más o menos presupuesto.
  *
@@ -70,6 +71,9 @@ export const LEVELS: Record<BotLevel, LevelConfig> = {
   },
   3: { human: null, maxNodes: 250_000, openingBiasCp: 22, baseBiasCp: 6, bookPlies: 8, bookChance: 1 },
   4: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  // El nivel 5 lo juega Stockfish (ver stockfish.ts). Si no carga, el motor propio lo sustituye
+  // con la configuración del Rey: esta entrada solo existe como plan B.
+  5: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
 };
 
 /** Amplitud del sesgo de variedad para un nivel en la jugada `fullmove` de la partida. */

@@ -33,9 +33,23 @@ export default defineConfig({
       },
       workbox: {
         // Todo el juego queda disponible sin conexión (el bot funciona offline).
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg,webmanifest}'],
+        // Los ejercicios de práctica (puzzles/*.json, ~3,4 MB en total, ~270 KB por archivo) también:
+        // se practica sin conexión. Ningún archivo pasa del límite por defecto de 2 MB.
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,webmanifest}', 'puzzles/*.json'],
         // Solo se precargan las fuentes latinas: el juego está en español.
-        globIgnores: ['**/*cyrillic*', '**/*vietnamese*', '**/*greek*'],
+        // Stockfish (nivel 5, ~2 MB) no se precarga: se descarga al primer uso y se guarda (abajo).
+        globIgnores: ['**/*cyrillic*', '**/*vietnamese*', '**/*greek*', '**/stockfish/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/stockfish/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'rdn-stockfish',
+              expiration: { maxEntries: 8 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

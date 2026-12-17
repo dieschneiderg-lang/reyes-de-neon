@@ -272,6 +272,10 @@
   --tone: var(--magenta);
   --tone-rgb: var(--magenta-rgb);
 }
+.home-tone--gold {
+  --tone: var(--gold);
+  --tone-rgb: var(--gold-rgb);
+}
 
 .home-bot__levels {
   display: flex;
@@ -336,6 +340,10 @@
   font-size: var(--fs-xs);
   font-style: italic;
   color: var(--text-dim);
+}
+.home-bot__note {
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
 }
 .home-bot__stakes {
   display: flex;
@@ -436,4 +444,13 @@
 .reduced-motion .home-nav__item,
 .reduced-motion .home-bot__level {
   transition: none;
+}
+
+/* Entrada a la práctica de ejercicios, con tu rating. */
+.home-practice__rating {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  background: rgba(0, 0, 0, 0.22);
 }

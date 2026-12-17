@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BotLevel } from '../shared/types';
 import { type EndReason, playGame } from './testkit';
 
-const FAST: Record<BotLevel, number> = { 1: 20_000, 2: 60_000, 3: 1500, 4: 1500 };
+const FAST: Record<BotLevel, number> = { 1: 20_000, 2: 60_000, 3: 1500, 4: 1500, 5: 1500 };
 
 describe('robustez: partidas completas motor contra motor', () => {
   it('32 partidas sin jugadas ilegales ni excepciones, todas terminan', () => {
@@ -37,7 +37,7 @@ describe('robustez: partidas completas motor contra motor', () => {
     ];
     const results: string[] = [];
     for (const [i, startFen] of fens.entries()) {
-      const r = playGame({ white: 4, black: 4, seed: 900 + i, nodes: { 1: 1, 2: 1, 3: 1, 4: 3000 }, startFen, maxPlies: 120 });
+      const r = playGame({ white: 4, black: 4, seed: 900 + i, nodes: { 1: 1, 2: 1, 3: 1, 4: 3000, 5: 3000 }, startFen, maxPlies: 120 });
       results.push(`${r.reason}/${r.plies}`);
       expect(r.reason, `${startFen}: ${r.moves.join(' ')}`).toBe('mate');
     }

@@ -134,7 +134,7 @@ export function isTimeControlId(value: unknown): value is TimeControlId {
 }
 
 export function isBotLevel(value: unknown): value is BotLevel {
-  return value === 1 || value === 2 || value === 3 || value === 4;
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
 }
 
 export function isOutcome(value: unknown): value is Outcome {

@@ -28,7 +28,12 @@ export type Route =
   | { name: 'squad' }
   | { name: 'book' }
   | { name: 'profile' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  /**
+   * Práctica de ejercicios. Sin `play`: la pantalla principal (rating, temas…). Con `play`: un ejercicio
+   * tras otro; `theme` null = al azar (como Lichess), o el id de tema de Lichess elegido.
+   */
+  | { name: 'practice'; play?: { theme: string | null } };
 
 export type RouteName = Route['name'];
 

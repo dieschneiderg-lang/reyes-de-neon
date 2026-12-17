@@ -11,7 +11,7 @@
 import type { BotLevel } from '../shared/types';
 
 /** Tope de tiempo de búsqueda de cada nivel, en ms. */
-export const THINK_CAP_MS: Record<BotLevel, number> = { 1: 120, 2: 250, 3: 400, 4: 1200 };
+export const THINK_CAP_MS: Record<BotLevel, number> = { 1: 120, 2: 250, 3: 400, 4: 1200, 5: 1200 };
 
 /** Por debajo de este reloj el bot responde al instante. */
 export const INSTANT_CLOCK_MS = 1500;

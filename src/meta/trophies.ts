@@ -74,17 +74,18 @@ export function onlineDelta(myTrophies: number, opponentTrophies: number, outcom
 // ── Contra el bot ─────────────────────────────────────────────────────────────
 
 /** Premio por ganar a cada nivel: crece más que linealmente porque cada nivel cuesta bastante más. */
-export const BOT_WIN: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 6, 2: 10, 3: 16, 4: 24 });
+export const BOT_WIN: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 6, 2: 10, 3: 16, 4: 24, 5: 40 });
 /** Castigo por perder: siempre menos de la mitad del premio, para que practicar contra el bot no asuste. */
-export const BOT_LOSS: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 3, 2: 5, 3: 8, 4: 10 });
+export const BOT_LOSS: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 3, 2: 5, 3: 8, 4: 10, 5: 12 });
 /** Tablas: nada contra el nivel 1 (hacerle tablas no tiene mérito) y un premio pequeño contra los demás. */
-export const BOT_DRAW: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 0, 2: 1, 3: 2, 4: 4 });
+export const BOT_DRAW: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 0, 2: 1, 3: 2, 4: 4, 5: 12 });
 
 /**
  * Antiabuso: cada nivel deja de dar trofeos al llegar a un tope, para que no se pueda subir
  * machacando al bot fácil. El nivel 1 te saca de la primera liga (150), el 2 de la segunda (350),
  * el 3 te mete en «Muralla de Torres» con algo de colchón (650) y el 4 no tiene tope: es el camino
- * hasta arriba para quien juega sin conexión.
+ * hasta arriba para quien juega sin conexión. El 5 (Stockfish) tampoco: arrancarle unas tablas ya es
+ * una hazaña y se premia como tal.
  * Por encima del tope ganar o hacer tablas da 0; perder sigue restando.
  */
 export const BOT_TROPHY_CAPS: Readonly<Record<BotLevel, number>> = Object.freeze({
@@ -92,6 +93,7 @@ export const BOT_TROPHY_CAPS: Readonly<Record<BotLevel, number>> = Object.freeze
   2: 350,
   3: 650,
   4: Number.POSITIVE_INFINITY,
+  5: Number.POSITIVE_INFINITY,
 });
 
 /**

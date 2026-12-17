@@ -233,3 +233,19 @@ export function toast(text: string, tone: ToastTone = 'info', ms = 2600): void {
     toasts.value = toasts.value.filter((t) => t.id !== id);
   }, ms);
 }
+
+// ───────────────────────── App nativa (APK) ─────────────────────────
+
+/** Dirección pública del juego: la que se comparte cuando la app corre empaquetada (APK). */
+export const PUBLIC_URL = 'https://dieschneiderg-lang.github.io/reyes-de-neon/';
+
+/** true dentro del APK (WebView de Capacitor), donde `location` es una dirección interna. */
+export function isNativeApp(): boolean {
+  const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return cap?.isNativePlatform?.() === true;
+}
+
+/** Base para los enlaces de sala: en el APK la web pública; en el navegador, la página actual. */
+export function shareBaseUrl(): string {
+  return isNativeApp() ? PUBLIC_URL : window.location.href;
+}

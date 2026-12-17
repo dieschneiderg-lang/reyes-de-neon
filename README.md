@@ -22,7 +22,8 @@ hasta 60 segundos a que vuelva antes de darle la partida al otro.
 - **Android (Chrome):** menú ⋮ → *Instalar aplicación* (o el botón «Instalar» del propio juego).
 - **iPhone (Safari):** botón Compartir → *Añadir a pantalla de inicio*.
 
-Una vez instalado, se abre a pantalla completa y la partida contra el bot funciona sin conexión.
+Una vez instalado, se abre a pantalla completa y la partida contra el bot funciona sin conexión (el Oráculo,
+después de haberlo usado una vez con conexión).
 
 ## Qué trae
 
@@ -32,7 +33,9 @@ Una vez instalado, se abre a pantalla completa y la partida contra el bot funcio
   ataques dobles y triples, jaques descubiertos, mates con nombre, enroques, coronaciones…
   Las que consigues se coleccionan en el **Libro de tácticas**, con niveles de maestría.
 - **Trofeos y ligas:** del Callejón de Peones al Trono de Neón, con tableros y emotes que se desbloquean.
-- **Bot con cuatro niveles** (Peón, Caballo, Torre y Rey), con motor de ajedrez propio.
+- **Bot con cinco niveles:** Peón, Caballo, Torre y Rey usan un motor de ajedrez propio; el quinto, el
+  **Oráculo**, es Stockfish 19 (versión ligera en WebAssembly). Descarga ~2 MB la primera vez que lo eliges
+  y luego funciona sin conexión; si no puede cargar, juega el Rey en su lugar.
 - **Emotes**, revancha, prejugadas, tablas, rendición y frenesí cuando el reloj baja de 20 segundos.
 
 ## Desarrollo
@@ -56,6 +59,23 @@ node scripts/e2e.cjs
 
 La estructura del código y sus reglas están en [CLAUDE.md](CLAUDE.md). Cada `git push` a `main` publica
 la web en GitHub Pages (rama `gh-pages`) mediante `.github/workflows/deploy.yml`.
+
+Prueba real de Stockfish (nivel 5) en Chromium, sobre el build de producción:
+
+```bash
+npm run build
+npx vite preview --port 4173 --strictPort &
+node scripts/e2e-stockfish.cjs
+```
+
+## Créditos y licencias
+
+- **Stockfish** (nivel 5 del bot) es software libre bajo licencia GPL-3.0. Código fuente:
+  https://github.com/official-stockfish/Stockfish. La compilación a WebAssembly es de stockfish.js
+  (https://github.com/nmrugg/stockfish.js, paquete npm `stockfish@19.0.2`); sus archivos
+  `stockfish-19-lite-single.js` y `.wasm` se distribuyen sin modificar en `public/stockfish/`.
+- Por incluir Stockfish, Reyes de Neón se distribuye también bajo **GPL-3.0-or-later** (ver [LICENSE](LICENSE)).
+  Código fuente completo: https://github.com/dieschneiderg-lang/reyes-de-neon.
 
 ## Límites conocidos
 

@@ -64,11 +64,16 @@ export interface BotRequest {
   oppClockMs?: number;
 }
 
-/** Lo que el controlador usa del bot (`BotEngine` lo cumple). */
+/** Estado de un bot que se carga aparte (Stockfish): cargando, listo o sustituido por el plan B. */
+export type BotLoadStatus = 'loading' | 'ready' | 'fallback';
+
+/** Lo que el controlador usa del bot (`BotEngine` y `StockfishEngine` lo cumplen). */
 export interface BotPort {
   think(req: BotRequest): Promise<{ move: MoveInput }>;
   cancel(): void;
   dispose(): void;
+  /** Solo los bots que cargan aparte. Llama enseguida con el estado actual; devuelve la baja. */
+  onStatus?(listener: (status: BotLoadStatus) => void): () => void;
 }
 
 export interface GameControllerOptions {
@@ -76,8 +81,8 @@ export interface GameControllerOptions {
   stage: StagePort;
   audio: AudioPort;
   store: ProfileStore;
-  /** Obligatoria en modo bot. */
-  createBot?: () => BotPort;
+  /** Obligatoria en modo bot. Recibe el nivel para elegir motor (el 5 es Stockfish). */
+  createBot?: (level: BotLevel) => BotPort;
   /** Reloj de pared en ms. Por defecto `Date.now` (la red usa la misma base para el instante de inicio). */
   now?: () => number;
   random?: () => number;
@@ -131,7 +136,13 @@ export const BOT_EMOTE_GAP_MS = 15_000;
 /** Mínimo entre dos emotes propios (evita el spam con el dedo). */
 const MY_EMOTE_GAP_MS = 1_200;
 /** Trofeos aproximados que se le atribuyen al bot de cada nivel (coherentes con sus topes). */
-const BOT_TROPHIES: Record<BotLevel, number> = { 1: 60, 2: 240, 3: 520, 4: 900 };
+const BOT_TROPHIES: Record<BotLevel, number> = { 1: 60, 2: 240, 3: 520, 4: 900, 5: 2400 };
+/** Si el bot sigue cargando pasado este rato, se avisa al jugador (con caché suele estar antes). */
+const BOT_LOADING_NOTICE_MS = 600;
+
+export const BOT_LOADING_TEXT = 'Despertando al Oráculo: Stockfish se descarga (~2 MB) la primera vez…';
+export const BOT_READY_TEXT = 'Stockfish listo. Suerte, la vas a necesitar.';
+export const BOT_FALLBACK_TEXT = 'Stockfish no pudo cargar: juega el Rey en su lugar.';
 
 function abortLike(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
@@ -185,6 +196,8 @@ export class GameController {
   readonly net = signal<NetView>({ status: 'connected', latencyMs: null, reconnectUntil: null });
   /** Sube con cada partida nueva (revancha). */
   readonly gameSerial = signal(0);
+  /** Estado de carga del bot (solo bots que cargan aparte, como Stockfish); null = no aplica. */
+  readonly botStatus = signal<BotLoadStatus | null>(null);
 
   // ── Interno ─────────────────────────────────────────────────────────────
   private readonly stage: StagePort;
@@ -217,6 +230,7 @@ export class GameController {
   private lastBotEmoteAt = Number.NEGATIVE_INFINITY;
   private lastMyEmoteAt = Number.NEGATIVE_INFINITY;
   private emoteSeq = 0;
+  private loadingNoticeShown = false;
 
   constructor(opts: GameControllerOptions) {
     this.stage = opts.stage;
@@ -232,7 +246,7 @@ export class GameController {
 
     if (setup.mode === 'bot') {
       if (!opts.createBot) throw new Error('[game] falta createBot para jugar contra el bot');
-      this.bot = opts.createBot();
+      this.bot = opts.createBot(setup.level);
       this.session = null;
       this.botLevel = setup.level;
       const myColor: Color = setup.color === 'random' ? (this.random() < 0.5 ? 'w' : 'b') : setup.color;
@@ -261,6 +275,8 @@ export class GameController {
       this.stage.events.on('moveIntent', ({ from, to, premove }) => this.onMoveIntent(from, to, premove)),
       this.stage.events.on('premoveCancel', () => this.cancelPremove()),
     );
+
+    if (this.bot?.onStatus) this.off.push(this.bot.onStatus((status) => this.onBotStatus(status)));
 
     this.audio.setMood('match');
     this.beginGame(this.params);
@@ -691,6 +707,23 @@ export class GameController {
         this.botFallback(m, botColor);
       },
     );
+  }
+
+  /** Avisos de carga del bot (Stockfish). Diferidos: la pantalla se suscribe tras crear el controlador. */
+  private onBotStatus(status: BotLoadStatus): void {
+    const previous = this.botStatus.peek();
+    this.botStatus.value = status;
+    if (status === 'loading') {
+      this.later(BOT_LOADING_NOTICE_MS, () => {
+        if (this.botStatus.peek() !== 'loading') return;
+        this.loadingNoticeShown = true;
+        this.notice(BOT_LOADING_TEXT, 'info');
+      });
+    } else if (status === 'ready') {
+      if (previous === 'loading' && this.loadingNoticeShown) this.later(0, () => this.notice(BOT_READY_TEXT, 'good'));
+    } else if (previous !== 'fallback') {
+      this.later(0, () => this.notice(BOT_FALLBACK_TEXT, 'bad'));
+    }
   }
 
   /** Si el motor no da una jugada válida, el bot no se queda colgado: juega una legal cualquiera. */

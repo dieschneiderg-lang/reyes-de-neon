@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, TopBar, TrophyIcon } from '../../components';
 import { LeagueBadge } from '../../components/league';
 import { back, go } from '../../nav';
-import { audio, copyText, haptic, profile, share, store, toast } from '../../services';
+import { audio, copyText, haptic, profile, share, shareBaseUrl, store, toast } from '../../services';
 import { leagueFor } from '../../../meta';
 import {
   NetSession,
@@ -189,7 +189,7 @@ function Lobby(props: { mode: 'host' | 'join'; join?: string }) {
 
   const doShare = async (): Promise<void> => {
     if (!code) return;
-    const url = roomLink(code, window.location.href);
+    const url = roomLink(code, shareBaseUrl());
     const res = await share({
       title: 'Reyes de Neón',
       text: `¡Te reto en Reyes de Neón! Ajedrez relámpago a ${hostTc.name} (${hostTc.tagline}). Entra con este enlace o con el código ${code}:`,

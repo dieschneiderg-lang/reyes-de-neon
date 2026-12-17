@@ -5,7 +5,18 @@ import { Emitter } from '../../shared/emitter';
 import { SILENT_AUDIO, type AudioPort, type SfxId } from '../../shared/sfx';
 import { TIME_CONTROLS, uciToMove, type Color, type MoveInput, type MoveRecord } from '../../shared/types';
 import type { Highlights, InteractionConfig, StageEvents } from '../../stage';
-import { BOT_INTRO_MS, GameController, REMOTE_FLAG_GRACE_MS, type BotPort, type BotRequest, type StagePort } from './controller';
+import {
+  BOT_FALLBACK_TEXT,
+  BOT_INTRO_MS,
+  BOT_LOADING_TEXT,
+  BOT_READY_TEXT,
+  GameController,
+  REMOTE_FLAG_GRACE_MS,
+  type BotLoadStatus,
+  type BotPort,
+  type BotRequest,
+  type StagePort,
+} from './controller';
 
 // ── Dobles ───────────────────────────────────────────────────────────────────
 
@@ -103,6 +114,81 @@ function botGame(opts: { color: Color; script: string[]; startFen?: string; tc?:
 // ── Contra el bot ────────────────────────────────────────────────────────────
 
 describe('GameController contra el bot', () => {
+  it('nivel 5 (Stockfish): pasa el nivel a la fábrica y avisa de la carga, de que está listo y del plan B', async () => {
+    let status: BotLoadStatus = 'loading';
+    const listeners = new Set<(s: BotLoadStatus) => void>();
+    const setStatus = (s: BotLoadStatus): void => {
+      status = s;
+      for (const l of listeners) l(s);
+    };
+    const bot: BotPort & { level?: number } = {
+      think: () => new Promise(() => undefined),
+      cancel() {},
+      dispose() {},
+      onStatus(l) {
+        listeners.add(l);
+        l(status);
+        return () => listeners.delete(l);
+      },
+    };
+    const notices: string[] = [];
+    let factoryLevel = 0;
+    const ctl = new GameController({
+      setup: { mode: 'bot', level: 5, timeControl: 'turbo', color: 'w' },
+      stage: new FakeStage(),
+      audio: new RecordingAudio(),
+      store: memoryStore(),
+      createBot: (level) => {
+        factoryLevel = level;
+        return bot;
+      },
+    });
+    ctl.events.on('notice', ({ text }) => notices.push(text));
+    expect(factoryLevel).toBe(5);
+    expect(ctl.opponent.value.name).toBe('Oráculo');
+    expect(ctl.botStatus.value).toBe('loading');
+    await advance(1000);
+    expect(notices).toEqual([BOT_LOADING_TEXT]);
+    setStatus('ready');
+    await advance(10);
+    expect(notices).toEqual([BOT_LOADING_TEXT, BOT_READY_TEXT]);
+    setStatus('fallback');
+    setStatus('fallback');
+    await advance(10);
+    expect(notices).toEqual([BOT_LOADING_TEXT, BOT_READY_TEXT, BOT_FALLBACK_TEXT]);
+    expect(ctl.botStatus.value).toBe('fallback');
+    ctl.destroy();
+    expect(listeners.size).toBe(0);
+  });
+
+  it('nivel 5 con Stockfish en caché: sin aviso de carga si está listo enseguida', async () => {
+    let listener: ((s: BotLoadStatus) => void) | null = null;
+    const bot: BotPort = {
+      think: () => new Promise(() => undefined),
+      cancel() {},
+      dispose() {},
+      onStatus(l) {
+        listener = l;
+        l('loading');
+        return () => (listener = null);
+      },
+    };
+    const notices: string[] = [];
+    const ctl = new GameController({
+      setup: { mode: 'bot', level: 5, timeControl: 'turbo', color: 'w' },
+      stage: new FakeStage(),
+      audio: new RecordingAudio(),
+      store: memoryStore(),
+      createBot: () => bot,
+    });
+    ctl.events.on('notice', ({ text }) => notices.push(text));
+    await advance(100);
+    listener!('ready');
+    await advance(2000);
+    expect(notices).toEqual([]);
+    ctl.destroy();
+  });
+
   it('juega una partida completa hasta el mate y aplica los premios una sola vez', async () => {
     const { ctl, stage, audio, bot, applySpy, store } = botGame({ color: 'b', script: ['f2f3', 'g2g4'] });
     expect(ctl.phase.value).toBe('intro');

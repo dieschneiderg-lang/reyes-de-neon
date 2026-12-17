@@ -11,12 +11,14 @@ const LEVEL_PIECE: Record<BotLevel, PieceType> = {
   2: 'n',
   3: 'r',
   4: 'k',
+  5: 'q',
 };
 const LEVEL_TONE: Record<BotLevel, string> = {
   1: 'lime',
   2: 'cyan',
   3: 'violet',
   4: 'magenta',
+  5: 'gold',
 };
 
 /** Frases con carácter para cada rival automático. */
@@ -25,6 +27,7 @@ const LEVEL_QUIPS: Record<BotLevel, string> = {
   2: '«Salto, salto… ¿y ahora dónde estaba?»',
   3: '«Un despiste tuyo y te lo cobro con intereses.»',
   4: '«Ríndete ya y nos ahorramos el trámite.»',
+  5: '«Ya he visto esta partida. Termina en mate.»',
 };
 
 type ColorChoice = Color | 'random';
@@ -98,6 +101,11 @@ export function BotSheet(props: { open: boolean; onClose: () => void; timeContro
                 </span>
                 <span class="home-bot__blurb">{info.blurb}</span>
                 <span class="home-bot__quip">{LEVEL_QUIPS[info.level]}</span>
+                {info.level === 5 ? (
+                  <span class="home-bot__note" data-testid="bot-level-5-note">
+                    Descarga ~2 MB la primera vez (luego funciona sin conexión).
+                  </span>
+                ) : null}
               </span>
               <span
                 class="home-bot__stakes tabular"

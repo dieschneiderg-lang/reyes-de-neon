@@ -2,6 +2,7 @@
   "name": "reyes-de-neon",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "description": "Ajedrez relámpago con estética de arena neón: online con amigos o contra el bot.",
   "type": "module",
   "scripts": {

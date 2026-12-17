@@ -4,7 +4,7 @@ import { legalMovesUci, searchPosition } from './index';
 import { playGame } from './testkit';
 
 /** Nodos por jugada: fijos para que el torneo sea determinista (el reloj no interviene). */
-const NODES: Record<BotLevel, number> = { 1: 20_000, 2: 60_000, 3: 3_000, 4: 12_000 };
+const NODES: Record<BotLevel, number> = { 1: 20_000, 2: 60_000, 3: 3_000, 4: 12_000, 5: 12_000 };
 const GAMES = 20;
 
 function match(lo: BotLevel, hi: BotLevel): { hi: number; lo: number; draws: number; score: number } {

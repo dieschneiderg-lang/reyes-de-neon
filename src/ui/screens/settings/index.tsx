@@ -1,4 +1,4 @@
-// Ajustes: sonido, vibración, movimiento, calidad, instalación y borrado de progreso.
+// Ajustes: sonido, vibración, movimiento, calidad, instalación, créditos y borrado de progreso.
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { Settings } from '../../../meta';
@@ -142,6 +142,28 @@ export function SettingsScreen() {
             </p>
           </section>
         ) : null}
+
+        <section class="set-group panel" data-testid="set-credits">
+          <h2 class="set-group__title display">Créditos y licencias</h2>
+          <p class="set-text">
+            El Oráculo (nivel 5 del bot) es <b>Stockfish</b>, software libre bajo licencia GPL-3.0. Su código fuente:{' '}
+            <a class="set-link" href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener noreferrer">
+              github.com/official-stockfish/Stockfish
+            </a>
+            , compilado para el navegador por{' '}
+            <a class="set-link" href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener noreferrer">
+              stockfish.js
+            </a>
+            .
+          </p>
+          <p class="set-text">
+            Reyes de Neón también es GPL-3.0: tienes todo su código en{' '}
+            <a class="set-link" href="https://github.com/dieschneiderg-lang/reyes-de-neon" target="_blank" rel="noopener noreferrer">
+              github.com/dieschneiderg-lang/reyes-de-neon
+            </a>
+            .
+          </p>
+        </section>
 
         <section class="set-group set-group--danger panel">
           <h2 class="set-group__title display">Zona peligrosa</h2>

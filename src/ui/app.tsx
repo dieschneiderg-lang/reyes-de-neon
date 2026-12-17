@@ -9,6 +9,7 @@ import { HomeScreen } from './screens/home';
 import { LobbyScreen } from './screens/lobby';
 import { MatchScreen } from './screens/match';
 import { OnboardingScreen } from './screens/onboarding';
+import { PracticePlayScreen, PracticeScreen } from './screens/practice';
 import { ProfileScreen } from './screens/profile';
 import { SettingsScreen } from './screens/settings';
 import { SquadScreen } from './screens/squad';
@@ -45,6 +46,8 @@ function Screen(props: { r: Route; serial: number }) {
       return <ProfileScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'practice':
+      return r.play ? <PracticePlayScreen key={props.serial} theme={r.play.theme} /> : <PracticeScreen />;
   }
 }
 

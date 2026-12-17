@@ -21,6 +21,8 @@ import {
   SquadIcon,
 } from './icons';
 import { Portrait, type PortraitRef } from './portrait';
+import { TargetIcon } from '../practice/icons';
+import { practice } from '../practice/state';
 import './home.css';
 
 const IOS_HINT_KEY = 'rdn.home.iosHintDismissed';
@@ -36,8 +38,8 @@ function readIosHintDismissed(): boolean {
 /** Tamaño de los retratos del héroe según el alto disponible (que no se coma la pantalla). */
 function heroSize(): number {
   if (typeof window === 'undefined') return 96;
-  // Lo que sobra tras logotipo, tarjeta, ritmo, botones y menú (~500 px) se lo lleva el héroe, con tope.
-  return Math.round(Math.min(140, Math.max(72, (window.innerHeight - 500) * 0.75)));
+  // Lo que sobra tras logotipo, tarjeta, ritmo, botones y menú (~560 px) se lo lleva el héroe, con tope.
+  return Math.round(Math.min(140, Math.max(72, (window.innerHeight - 560) * 0.75)));
 }
 
 function Hero() {
@@ -294,6 +296,13 @@ export function HomeScreen() {
               Contra el bot
             </Button>
           </div>
+          <Button variant="gold" block testId="home-practice" class="home-practice" onClick={() => go({ name: 'practice' })}>
+            <TargetIcon size={24} />
+            Práctica
+            <span class="home-practice__rating tabular" aria-label="Tu rating de práctica">
+              {practice.value.rating}
+            </span>
+          </Button>
           <InstallStrip />
         </section>
       </div>

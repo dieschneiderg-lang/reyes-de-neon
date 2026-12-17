@@ -41,6 +41,11 @@
 .set-text--center {
   text-align: center;
 }
+.set-link {
+  color: var(--cyan);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
 .set-text--warn {
   color: var(--red);
   font-weight: 800;

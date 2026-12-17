@@ -102,8 +102,8 @@ export interface GameResult {
   reason: EndReason;
 }
 
-/** Niveles del bot, de más fácil a más difícil. */
-export type BotLevel = 1 | 2 | 3 | 4;
+/** Niveles del bot, de más fácil a más difícil. El 5 es Stockfish (con el nivel 4 de plan B). */
+export type BotLevel = 1 | 2 | 3 | 4 | 5;
 
 export interface BotLevelInfo {
   level: BotLevel;
@@ -116,6 +116,7 @@ export const BOT_LEVELS: Record<BotLevel, BotLevelInfo> = {
   2: { level: 2, name: 'Caballo', blurb: 'Juega decente, pero se le escapan cosas.' },
   3: { level: 3, name: 'Torre', blurb: 'Castiga los errores. Rival serio.' },
   4: { level: 4, name: 'Rey', blurb: 'A tope. Sin piedad.' },
+  5: { level: 5, name: 'Oráculo', blurb: 'Stockfish. Imbatible.' },
 };
 
 /** Cómo se presenta un jugador ante el rival. */

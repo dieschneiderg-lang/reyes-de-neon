@@ -2,7 +2,7 @@
 // (intro, coronación, menú, emotes, reconexión, resultado). La lógica vive en GameController.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BotEngine } from '../../../engine';
+import { createBotEngine } from '../../../engine';
 import { DEFAULT_SETTINGS } from '../../../meta';
 import { Stage } from '../../../stage';
 import type { EmoteId, PromotionPiece, Square } from '../../../shared/types';
@@ -88,7 +88,7 @@ export function MatchScreen(props: { game: GameSetup }) {
       stage,
       audio,
       store,
-      createBot: () => new BotEngine(),
+      createBot: (level) => createBotEngine(level),
       startFen: devStartFen(),
     });
     const offs = [
