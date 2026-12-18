@@ -6,7 +6,7 @@ import { LeagueBadge } from '../../components/league';
 import { go, type Route } from '../../nav';
 import { audio, canInstall, elo, haptic, needsIosInstallHint, profile, promptInstall, store, toast } from '../../services';
 import { leagueFor, nextLeague } from '../../../meta';
-import { TIME_CONTROLS, type TimeControlId } from '../../../shared/types';
+import { FLASH_TIME_CONTROLS, LONG_TIME_CONTROLS, TIME_CONTROLS, type TimeControlId } from '../../../shared/types';
 import { BotSheet } from './bot-sheet';
 import {
   BookIcon,
@@ -38,8 +38,8 @@ function readIosHintDismissed(): boolean {
 /** Tamaño de los retratos del héroe según el alto disponible (que no se coma la pantalla). */
 function heroSize(): number {
   if (typeof window === 'undefined') return 96;
-  // Lo que sobra tras logotipo, tarjeta, ritmo, botones y menú (~560 px) se lo lleva el héroe, con tope.
-  return Math.round(Math.min(140, Math.max(72, (window.innerHeight - 560) * 0.75)));
+  // Lo que sobra tras logotipo, tarjeta, ritmos (dos filas), botones y menú (~640 px) se lo lleva el héroe, con tope.
+  return Math.round(Math.min(140, Math.max(64, (window.innerHeight - 640) * 0.75)));
 }
 
 function Hero() {
@@ -137,26 +137,47 @@ function PlayerCard() {
   );
 }
 
+/** Etiqueta corta de un ritmo largo para la fila de cuatro: «10 min», «15+10». */
+function shortTag(id: TimeControlId): string {
+  const tc = TIME_CONTROLS[id];
+  const min = Math.round(tc.baseMs / 60_000);
+  return tc.incMs > 0 ? `${min}+${Math.round(tc.incMs / 1000)}` : `${min} min`;
+}
+
 function TimeControlPicker(props: { value: TimeControlId; onChange: (id: TimeControlId) => void }) {
+  const option = (id: TimeControlId) => {
+    const tc = TIME_CONTROLS[id];
+    const on = id === props.value;
+    return (
+      <button
+        key={id}
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={`${tc.name}: ${tc.tagline}`}
+        data-testid={`tc-${id}`}
+        class={`home-tc__opt${on ? ' is-selected' : ''}`}
+        onClick={() => props.onChange(id)}
+      >
+        <span class="home-tc__name display">{tc.name}</span>
+        <span class="home-tc__tag">{tc.pace === 'long' ? shortTag(id) : id === 'bala' ? '1 min' : tc.tagline}</span>
+      </button>
+    );
+  };
   return (
     <div class="home-tc" role="radiogroup" aria-label="Ritmo de juego">
-      {Object.values(TIME_CONTROLS).map((tc) => {
-        const on = tc.id === props.value;
-        return (
-          <button
-            key={tc.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            data-testid={`tc-${tc.id}`}
-            class={`home-tc__opt${on ? ' is-selected' : ''}`}
-            onClick={() => props.onChange(tc.id)}
-          >
-            <span class="home-tc__name display">{tc.name}</span>
-            <span class="home-tc__tag">{tc.id === 'bala' ? '1 min' : tc.tagline}</span>
-          </button>
-        );
-      })}
+      <span class="home-tc__group" id="tc-flash">
+        Relámpago
+      </span>
+      <div class="home-tc__row home-tc__row--flash" role="presentation">
+        {FLASH_TIME_CONTROLS.map(option)}
+      </div>
+      <span class="home-tc__group home-tc__group--long" id="tc-long">
+        Entrenamiento serio
+      </span>
+      <div class="home-tc__row home-tc__row--long" role="presentation">
+        {LONG_TIME_CONTROLS.map(option)}
+      </div>
     </div>
   );
 }

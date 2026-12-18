@@ -293,3 +293,14 @@
   background: var(--gold);
   box-shadow: var(--glow-gold);
 }
+
+@media (min-width: 960px) and (orientation: landscape) {
+  .book__body {
+    padding: var(--sp-3) var(--sp-5) var(--sp-6);
+  }
+  .book-group__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    align-items: start;
+  }
+}

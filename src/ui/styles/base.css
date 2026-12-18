@@ -283,3 +283,21 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Pantallas anchas (navegador de escritorio) ─────────────────────────── */
+/* Las pantallas de menú dejan de ser una columna de teléfono: contenedor centrado más ancho. Cada
+   pantalla reparte su contenido en columnas en su propio CSS. La partida y la práctica tienen su
+   propio diseño (match.css, practice.css); el primer uso y la sala se quedan estrechos a propósito. */
+@media (min-width: 960px) and (orientation: landscape) {
+  .app-shell.home,
+  .app-shell.settings,
+  .app-shell.practice,
+  .app-shell.profile,
+  .app-shell.book,
+  .app-shell.squad {
+    max-width: var(--app-wide-w);
+  }
+  .app-shell.lobby {
+    max-width: 640px;
+  }
+}

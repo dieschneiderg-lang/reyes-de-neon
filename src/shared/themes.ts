@@ -126,3 +126,81 @@ export const DEFAULT_BOARD_THEME: BoardThemeId = 'neon';
 export function boardTheme(id: string | undefined | null): BoardTheme {
   return BOARD_THEMES[(id as BoardThemeId) ?? DEFAULT_BOARD_THEME] ?? BOARD_THEMES[DEFAULT_BOARD_THEME];
 }
+
+// ── Tablero clásico (modo «Clásico»: 2D plano, para entrenar como en un torneo) ──────────────────
+
+/** Paleta sobria del tablero clásico: dos tonos de buen contraste y marcas discretas. */
+export interface ClassicPalette {
+  id: ClassicPaletteId;
+  name: string;
+  light: string;
+  dark: string;
+  /** Color de las coordenadas escritas SOBRE una casilla clara (y al revés). */
+  coordOnLight: string;
+  coordOnDark: string;
+  /** Fondo del lienzo fuera del tablero (si el hueco no es cuadrado). */
+  background: string;
+  /** Última jugada y casilla seleccionada (con alfa: se superponen a la casilla). */
+  lastMove: string;
+  selected: string;
+  /** Puntos de jugadas legales y aros de captura. */
+  dest: string;
+  /** Casilla bajo la pieza arrastrada. */
+  hover: string;
+  premove: string;
+  /** Resplandor rojo del rey en jaque (centro → borde). */
+  checkInner: string;
+  checkOuter: string;
+}
+
+export const CLASSIC_PALETTE_IDS = ['madera', 'pizarra'] as const;
+export type ClassicPaletteId = (typeof CLASSIC_PALETTE_IDS)[number];
+
+export const CLASSIC_PALETTES: Record<ClassicPaletteId, ClassicPalette> = {
+  // Marrón y crema: el tablero de club de toda la vida.
+  madera: {
+    id: 'madera',
+    name: 'Madera',
+    light: '#f0d9b5',
+    dark: '#b58863',
+    coordOnLight: '#946f51',
+    coordOnDark: '#f0d9b5',
+    background: '#161512',
+    lastMove: 'rgba(205,210,106,0.62)',
+    selected: 'rgba(20,85,30,0.5)',
+    dest: 'rgba(20,85,30,0.5)',
+    hover: 'rgba(20,85,30,0.3)',
+    premove: 'rgba(20,30,85,0.45)',
+    checkInner: 'rgba(255,0,0,1)',
+    checkOuter: 'rgba(169,0,0,0)',
+  },
+  // Azul pizarra y gris claro: menos cálido, igual de legible.
+  pizarra: {
+    id: 'pizarra',
+    name: 'Pizarra',
+    light: '#dee3e6',
+    dark: '#8ca2ad',
+    coordOnLight: '#788a94',
+    coordOnDark: '#dee3e6',
+    background: '#161512',
+    lastMove: 'rgba(155,199,0,0.41)',
+    selected: 'rgba(20,85,30,0.5)',
+    dest: 'rgba(20,85,30,0.5)',
+    hover: 'rgba(20,85,30,0.3)',
+    premove: 'rgba(20,30,85,0.45)',
+    checkInner: 'rgba(255,0,0,1)',
+    checkOuter: 'rgba(169,0,0,0)',
+  },
+};
+
+export const DEFAULT_CLASSIC_PALETTE: ClassicPaletteId = 'madera';
+
+/** Flechas del tablero clásico (análisis): mejor jugada, jugada propia, líneas alternativas. */
+export type ArrowTone = 'best' | 'played' | 'alt';
+
+/** Colores de las flechas (con alfa: se ve la pieza de debajo). Iguales en todas las paletas. */
+export const CLASSIC_ARROW_COLORS: Readonly<Record<ArrowTone, string>> = Object.freeze({
+  best: 'rgba(21,120,27,0.82)',
+  played: 'rgba(200,60,40,0.78)',
+  alt: 'rgba(0,48,136,0.7)',
+});

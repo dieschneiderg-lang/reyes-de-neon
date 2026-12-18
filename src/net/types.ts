@@ -50,6 +50,11 @@ export type NetEvents = {
   rematchDeclined: {};
   latency: { rttMs: number };
   /**
+   * Anfitrión de una sala de ritmo largo: alguien con una versión antigua del juego (que no conoce los
+   * ritmos largos) intentó entrar y se le rechazó. La sala sigue esperando. `message` va en español.
+   */
+  peerOutdated: { message: string };
+  /**
    * Tras reconectar, el estado acordado entre los dos no coincide con el mío: hay que adoptarlo
    * entero (jugadas, relojes, turno y resultado).
    */

@@ -58,7 +58,10 @@ export interface MoveRecord extends MoveInput {
   ply: number;
 }
 
-export type TimeControlId = 'bala' | 'turbo' | 'blitz';
+export type TimeControlId = 'bala' | 'turbo' | 'blitz' | 'rapida' | 'rapida15' | 'clasica' | 'torneo';
+
+/** Familia de ritmo: relámpago (1–3 min, la esencia del juego) o largo (para entrenar en serio). */
+export type TimeControlPace = 'flash' | 'long';
 
 export interface TimeControl {
   id: TimeControlId;
@@ -70,13 +73,22 @@ export interface TimeControl {
   baseMs: number;
   /** Incremento por jugada, en ms. */
   incMs: number;
+  pace: TimeControlPace;
 }
 
 export const TIME_CONTROLS: Record<TimeControlId, TimeControl> = {
-  bala: { id: 'bala', name: 'Bala', tagline: '1 min · puro reflejo', baseMs: 60_000, incMs: 0 },
-  turbo: { id: 'turbo', name: 'Turbo', tagline: '2 min + 1 s', baseMs: 120_000, incMs: 1_000 },
-  blitz: { id: 'blitz', name: 'Blitz', tagline: '3 min + 2 s', baseMs: 180_000, incMs: 2_000 },
+  bala: { id: 'bala', name: 'Bala', tagline: '1 min · puro reflejo', baseMs: 60_000, incMs: 0, pace: 'flash' },
+  turbo: { id: 'turbo', name: 'Turbo', tagline: '2 min + 1 s', baseMs: 120_000, incMs: 1_000, pace: 'flash' },
+  blitz: { id: 'blitz', name: 'Blitz', tagline: '3 min + 2 s', baseMs: 180_000, incMs: 2_000, pace: 'flash' },
+  rapida: { id: 'rapida', name: 'Rápida', tagline: '10 min', baseMs: 600_000, incMs: 0, pace: 'long' },
+  rapida15: { id: 'rapida15', name: 'Rápida+', tagline: '15 min + 10 s', baseMs: 900_000, incMs: 10_000, pace: 'long' },
+  clasica: { id: 'clasica', name: 'Clásica', tagline: '30 min', baseMs: 1_800_000, incMs: 0, pace: 'long' },
+  torneo: { id: 'torneo', name: 'Torneo', tagline: '60 min + 30 s', baseMs: 3_600_000, incMs: 30_000, pace: 'long' },
 };
+
+/** Ritmos relámpago (los de siempre) y largos (entrenamiento), en orden de duración. */
+export const FLASH_TIME_CONTROLS: readonly TimeControlId[] = ['bala', 'turbo', 'blitz'];
+export const LONG_TIME_CONTROLS: readonly TimeControlId[] = ['rapida', 'rapida15', 'clasica', 'torneo'];
 
 export const DEFAULT_TIME_CONTROL: TimeControlId = 'turbo';
 
@@ -102,8 +114,14 @@ export interface GameResult {
   reason: EndReason;
 }
 
-/** Niveles del bot, de más fácil a más difícil. El 5 es Stockfish (con el nivel 4 de plan B). */
-export type BotLevel = 1 | 2 | 3 | 4 | 5;
+/**
+ * Niveles del bot. 1–4: motor propio. 5: Stockfish a tope (con el nivel 4 de plan B). 6–10: Stockfish
+ * con la fuerza limitada por Elo (`UCI_Elo`), para el hueco entre el Caballo (~1500) y la Torre (~2650).
+ * El número es un identificador estable (se guarda en el perfil): el orden de dificultad lo da el Elo.
+ */
+export type BotLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+
+export const BOT_LEVEL_IDS: readonly BotLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export interface BotLevelInfo {
   level: BotLevel;
@@ -117,6 +135,11 @@ export const BOT_LEVELS: Record<BotLevel, BotLevelInfo> = {
   3: { level: 3, name: 'Torre', blurb: 'Castiga los errores. Rival serio.' },
   4: { level: 4, name: 'Rey', blurb: 'A tope. Sin piedad.' },
   5: { level: 5, name: 'Oráculo', blurb: 'Stockfish. Imbatible.' },
+  6: { level: 6, name: 'Escudero', blurb: 'Jugador de club que empieza: sólido, pero perdona.' },
+  7: { level: 7, name: 'Centinela', blurb: 'Nivel de club medio. No regala nada gratis.' },
+  8: { level: 8, name: 'Capitán', blurb: 'Fuerte de club: castiga los descuidos.' },
+  9: { level: 9, name: 'Comandante', blurb: 'Candidato a maestro. Juega con plan.' },
+  10: { level: 10, name: 'Mariscal', blurb: 'Nivel maestro. Prepárate para sufrir.' },
 };
 
 /** Cómo se presenta un jugador ante el rival. */

@@ -17,6 +17,13 @@ import type {
   TimeControlId,
 } from '../shared/types';
 
+/**
+ * Versión del protocolo. Sigue en 1 a propósito: los ritmos largos no cambian ningún mensaje, así que
+ * relámpago entre versiones nuevas y antiguas sigue funcionando. Lo único que una versión antigua no
+ * entiende es un ritmo largo (no conoce su id): para eso el invitado anuncia `long: true` en su `hello`
+ * y el anfitrión de una sala de ritmo largo rechaza (`reject` 'version') a quien no lo anuncie. Así la
+ * versión antigua ve su aviso de «versiones distintas, recarga» en vez de quedarse colgada.
+ */
 export const PROTOCOL_VERSION = 1;
 
 /** Tamaño máximo de un mensaje serializado (caracteres de JSON). */
@@ -25,8 +32,11 @@ export const MAX_FRAME_CHARS = 16_000;
 export const MAX_PLIES = 1500;
 export const MAX_NAME_LENGTH = 16;
 export const MAX_TROPHIES = 99_999;
-/** Tope absoluto de un reloj en un mensaje. El tope real (base + incrementos) lo aplica la sesión. */
-export const MAX_CLOCK_MS = 60 * 60 * 1000;
+/**
+ * Tope absoluto de un reloj en un mensaje. El tope real (base + incrementos) lo aplica la sesión.
+ * 4 h: el ritmo más largo (60 min + 30 s) pasa de 60 min en cuanto se juega rápido unas jugadas.
+ */
+export const MAX_CLOCK_MS = 4 * 60 * 60 * 1000;
 /** Cuenta atrás máxima aceptable en un `start`. */
 export const MAX_START_DELAY_MS = 60_000;
 export const DEFAULT_OPPONENT_NAME = 'Rival';
@@ -84,6 +94,8 @@ export interface HelloMsg {
   /** Elo (opcional: las versiones antiguas no lo mandan y no pasa nada). */
   rating?: number;
   rd?: number;
+  /** Entiende los ritmos largos (10+0 … 60+30). Las versiones antiguas no lo mandan. */
+  long?: true;
 }
 export interface WelcomeMsg {
   t: 'welcome';
@@ -403,7 +415,16 @@ function parseUnsafe(value: unknown): IncomingMessage | null {
       if (m.v !== PROTOCOL_VERSION) return { t: 'alien', v: m.v };
       const trophies = sanitizeTrophies(m.trophies);
       if (!isToken(m.sid) || !isToken(m.epoch) || typeof m.name !== 'string' || trophies === null) return null;
-      return { t: 'hello', v: m.v, sid: m.sid, epoch: m.epoch, name: sanitizeName(m.name), trophies, ...sanitizeElo(m.rating, m.rd) };
+      return {
+        t: 'hello',
+        v: m.v,
+        sid: m.sid,
+        epoch: m.epoch,
+        name: sanitizeName(m.name),
+        trophies,
+        ...sanitizeElo(m.rating, m.rd),
+        ...(m.long === true ? { long: true as const } : {}),
+      };
     }
     case 'welcome': {
       if (!isInt(m.v, 0, 1_000_000)) return null;

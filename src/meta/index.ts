@@ -40,8 +40,8 @@ export { expectedScore, GLICKO_DEFAULT, glickoUpdate, inflateRd, rateGame } from
 export type { GlickoGame, GlickoOptions, GlickoRating } from './glicko';
 
 // Perfil
-export { DEFAULT_SETTINGS, HISTORY_LIMIT, PROFILE_VERSION } from './profile';
-export type { MatchSummary, Profile, Settings } from './profile';
+export { DEFAULT_SETTINGS, HISTORY_LIMIT, PROFILE_VERSION, SAVED_MOVES_LIMIT } from './profile';
+export type { BoardStyle, MatchSummary, Profile, Settings } from './profile';
 
 // Partidas
 export type { MatchOutcomeInput, MatchRewards } from './match';

@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { START_FEN } from '../shared/types';
-import { positionCommand, StockfishEngine, stockfishMoveTime, type StockfishStatus, type ThinkingEngine } from './stockfish';
+import {
+  clampElo,
+  createStockfishBot,
+  fallbackLevelForElo,
+  positionCommand,
+  StockfishEngine,
+  stockfishMoveTime,
+  type StockfishStatus,
+  type ThinkingEngine,
+} from './stockfish';
 import type { BotThinkRequest, BotThinkResult } from './think';
 
-type Mode = 'ok' | 'silent' | 'hang' | 'error' | 'illegal';
+type Mode = 'ok' | 'silent' | 'hang' | 'error' | 'illegal' | 'noelo';
 
 /** Worker de mentira que habla UCI como Stockfish (respuestas asíncronas, como uno de verdad). */
 class FakeStockfish {
@@ -27,7 +36,10 @@ class FakeStockfish {
   postMessage(cmd: string): void {
     this.commands.push(cmd);
     if (this.terminated || this.mode === 'silent' || this.mode === 'error') return;
-    if (cmd === 'uci') this.reply('id name Fake\nuciok');
+    if (cmd === 'uci') {
+      const elo = this.mode === 'noelo' ? '' : 'option name UCI_Elo type spin default 1320 min 1320 max 3190\n';
+      this.reply(`id name Fake\noption name Hash type spin default 16 min 1 max 33554432\n${elo}uciok`);
+    }
     else if (cmd === 'isready') this.reply('readyok');
     else if (cmd.startsWith('go')) {
       if (this.mode === 'hang') return;
@@ -118,6 +130,21 @@ describe('Stockfish: comandos UCI', () => {
     expect(stockfishMoveTime(500, 0)).toBeGreaterThanOrEqual(10);
     expect(stockfishMoveTime(NaN, NaN)).toBeGreaterThanOrEqual(10);
   });
+
+  it('ritmos largos: piensa más (3–8 s), nunca más de lo que el reloj aguanta', () => {
+    // 10+0 al empezar, 15+10, 30+0 y 60+30.
+    const r10 = stockfishMoveTime(600_000, 0);
+    expect(r10).toBeGreaterThan(3000);
+    expect(r10).toBeLessThanOrEqual(8000);
+    expect(stockfishMoveTime(900_000, 10_000)).toBe(8000);
+    expect(stockfishMoveTime(1_800_000, 0)).toBe(8000);
+    expect(stockfishMoveTime(3_600_000, 30_000)).toBe(8000);
+    // Con poco reloj vuelve a ser relámpago, aunque el ritmo sea largo.
+    expect(stockfishMoveTime(60_000, 0)).toBeLessThanOrEqual(1200);
+    expect(stockfishMoveTime(20_000, 30_000)).toBeLessThan(20_000 / 30 + 0.6 * 30_000);
+    // Tope explícito (bots con Elo limitado).
+    expect(stockfishMoveTime(3_600_000, 30_000, 1500)).toBe(1500);
+  });
 });
 
 describe('Stockfish: protocolo', () => {
@@ -188,6 +215,69 @@ describe('Stockfish: protocolo', () => {
     await expect(engine.think(req(['e2e5']))).rejects.toThrow();
     engine.dispose();
     await expect(engine.think(req([]))).rejects.toThrow(/cerrado/);
+  });
+});
+
+describe('Stockfish con Elo limitado', () => {
+  it('manda UCI_LimitStrength + UCI_Elo antes de isready y ajusta el Elo al rango del motor', async () => {
+    for (const [asked, applied] of [
+      [1800, 1800],
+      [1000, 1320],
+      [5000, 3190],
+      [1612.4, 1612],
+    ] as const) {
+      const worker = new FakeStockfish('ok');
+      const engine = createStockfishBot({ elo: asked, createWorker: () => asWorker(worker), createFallback: () => new FakeFallback(), maxMoveMs: 20 });
+      expect((await engine.think(req([]))).uci).toBe('e2e4');
+      const c = worker.commands;
+      const iReady = c.indexOf('isready');
+      expect(c.indexOf('setoption name UCI_LimitStrength value true')).toBeGreaterThan(0);
+      expect(c.indexOf('setoption name UCI_LimitStrength value true')).toBeLessThan(iReady);
+      expect(c.indexOf(`setoption name UCI_Elo value ${applied}`)).toBeLessThan(iReady);
+      expect(engine.elo).toBe(applied);
+      expect(engine.requestedElo).toBe(asked);
+      engine.dispose();
+    }
+  });
+
+  it('sin elo juega a tope (no limita la fuerza)', async () => {
+    const { worker, engine } = setup();
+    await engine.think(req([]));
+    expect(worker.commands.some((c) => c.includes('UCI_LimitStrength') || c.includes('UCI_Elo'))).toBe(false);
+    expect(engine.elo).toBeNull();
+    engine.dispose();
+  });
+
+  it('con Elo limitado no piensa de más en ritmos largos', async () => {
+    const worker = new FakeStockfish('ok');
+    const engine = createStockfishBot({ elo: 1600, createWorker: () => asWorker(worker), createFallback: () => new FakeFallback() });
+    await engine.think(req([], { clockMs: 3_600_000, incMs: 30_000 }));
+    expect(worker.commands.find((c) => c.startsWith('go'))).toBe('go movetime 1500');
+    engine.dispose();
+  });
+
+  it('plan B al nivel del motor propio más parecido; y si el motor no admite UCI_Elo, plan B', async () => {
+    expect(fallbackLevelForElo(1400)).toBe(2);
+    expect(fallbackLevelForElo(2000)).toBe(2);
+    expect(fallbackLevelForElo(2200)).toBe(3);
+    expect(fallbackLevelForElo(900)).toBe(1);
+    expect(clampElo(NaN)).toBe(3190);
+
+    const fb = new FakeFallback();
+    const silent = createStockfishBot({ elo: 1400, createWorker: () => asWorker(new FakeStockfish('silent')), createFallback: () => fb, loadTimeoutMs: 20 });
+    await silent.think(req([]));
+    expect(fb.requests[0].level).toBe(2);
+    expect(silent.fallbackBotLevel).toBe(2);
+    silent.dispose();
+
+    const fb2 = new FakeFallback();
+    const statuses: StockfishStatus[] = [];
+    const noElo = createStockfishBot({ elo: 2200, createWorker: () => asWorker(new FakeStockfish('noelo')), createFallback: () => fb2 });
+    noElo.onStatus((s) => statuses.push(s));
+    await noElo.think(req([]));
+    expect(statuses).toEqual(['loading', 'fallback']);
+    expect(fb2.requests[0].level).toBe(3);
+    noElo.dispose();
   });
 });
 
@@ -279,5 +369,26 @@ describe('Stockfish: plan B (motor propio nivel 4)', () => {
     release();
     expect((await p).uci).toBe('e2e4');
     engine.dispose();
+  });
+});
+
+describe('bots intermedios 6–10', () => {
+  it('createBotEngine: Stockfish con Elo limitado en 6–10, a tope en 5 y motor propio en 1–4', async () => {
+    const { createBotEngine, STOCKFISH_LEVEL_ELO, isStockfishLevel } = await import('./stockfish');
+    const { BOT_LEVEL_IDS } = await import('../shared/types');
+    const expected: Record<number, number> = { 6: 1400, 7: 1600, 8: 1800, 9: 2000, 10: 2200 };
+    for (const level of BOT_LEVEL_IDS) {
+      expect(isStockfishLevel(level)).toBe(level >= 5);
+      if (level >= 6) expect(STOCKFISH_LEVEL_ELO[level]).toBe(expected[level]);
+    }
+    // Sin Worker en Node el adaptador pasa al plan B; aquí solo se mira la configuración.
+    const e7 = createBotEngine(7);
+    expect('requestedElo' in e7 && e7.requestedElo).toBe(1600);
+    expect('fallbackBotLevel' in e7 && e7.fallbackBotLevel).toBe(2);
+    e7.dispose();
+    const e10 = createBotEngine(10);
+    expect('requestedElo' in e10 && e10.requestedElo).toBe(2200);
+    expect('fallbackBotLevel' in e10 && e10.fallbackBotLevel).toBe(3);
+    e10.dispose();
   });
 });

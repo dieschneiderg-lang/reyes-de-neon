@@ -3,7 +3,7 @@
  * consulta el libro y lanza la búsqueda que corresponde al nivel. Todo es síncrono y sin
  * Worker: lo usan el worker, el plan B en el hilo principal y los tests en Node.
  */
-import { type BotLevel, type MoveInput, type PromotionPiece, type Square, START_FEN } from '../shared/types';
+import { type BotLevel, type MoveInput, type TimeControlPace, type PromotionPiece, type Square, START_FEN } from '../shared/types';
 import { bookMoves, pickBookMove } from './book';
 import * as BD from './board';
 import { LEVELS, pickHumanMove, rootBiasAmplitude } from './levels';
@@ -20,6 +20,8 @@ export interface BotThinkRequest {
   clockMs: number;
   incMs: number;
   oppClockMs?: number;
+  /** Familia del ritmo de la partida: en 'long' el retardo humano es mayor (ver `humanDelayMs`). */
+  pace?: TimeControlPace;
 }
 
 export interface BotThinkResult {

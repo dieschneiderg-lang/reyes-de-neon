@@ -356,9 +356,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text-dim);
+}
+.practice-side {
+  white-space: nowrap;
 }
 .practice-play__feedback {
   flex: 0 0 auto;
@@ -563,5 +563,123 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ── Tablero clásico ─────────────────────────────────────────────────────── */
+.practice-play--classic .match-arena {
+  flex: 0 1 auto;
+  height: 100cqw;
+  max-height: 100cqw;
+}
+/* Pista sobria: sin pulso ni brillo, como un marcador de tablero de torneo. */
+.practice-play--classic .practice-hint {
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+.practice-play__moves {
+  display: none;
+}
+.practice-play__strip {
+  flex: 0 0 auto;
+  margin-top: var(--sp-2);
+}
+.practice-play--classic .practice-play__foot {
+  min-height: 180px;
+}
+.kbd-hint {
+  display: none;
+}
+
+/* ── Escritorio: tablero grande a la izquierda y panel lateral ──────────── */
+@media (min-width: 960px) and (orientation: landscape) {
+  .app-shell.match.practice-play {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'arena top'
+      'arena info'
+      'arena feedback'
+      'arena moves'
+      'arena foot';
+    row-gap: var(--sp-2);
+  }
+  .practice-play .topbar {
+    grid-area: top;
+  }
+  .practice-play__info {
+    grid-area: info;
+    padding: 0;
+  }
+  .practice-play__feedback {
+    grid-area: feedback;
+    justify-content: flex-start;
+    padding: 0;
+  }
+  .app-shell.match.practice-play .practice-play__moves {
+    grid-area: moves;
+    display: flex;
+  }
+  .practice-play__strip {
+    display: none;
+  }
+  .practice-play__foot,
+  .practice-play--classic .practice-play__foot {
+    grid-area: foot;
+    min-height: 0;
+    padding: 0;
+  }
+  .kbd-hint {
+    display: inline-block;
+    margin-left: var(--sp-1);
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+    font-family: var(--font-body);
+    font-size: var(--fs-xs);
+    opacity: 0.7;
+  }
+}
+
+/* ── Lista de temas: envoltorios que solo cuentan en escritorio ─────────── */
+.practice__main,
+.practice__topics {
+  display: contents;
+}
+.practice__style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-1);
+}
+.practice__style-label {
+  font-weight: 800;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+@media (min-width: 960px) and (orientation: landscape) {
+  .practice__body {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-5);
+    padding: var(--sp-3) var(--sp-5) var(--sp-6);
+  }
+  .practice__main {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+  }
+  .practice__topics {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+  }
+  .practice-group__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 }

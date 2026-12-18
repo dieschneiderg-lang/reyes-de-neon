@@ -36,6 +36,9 @@ después de haberlo usado una vez con conexión).
 - **Bot con cinco niveles:** Peón, Caballo, Torre y Rey usan un motor de ajedrez propio; el quinto, el
   **Oráculo**, es Stockfish 19 (versión ligera en WebAssembly). Descarga ~2 MB la primera vez que lo eliges
   y luego funciona sin conexión; si no puede cargar, juega el Rey en su lugar.
+- **Modo Clásico** (Ajustes → Tablero): tablero plano 2D con piezas de torneo, sin animaciones ni
+  celebraciones, para entrenar como en un torneo presencial. En pantallas anchas (navegador de
+  escritorio) la partida y la práctica usan un tablero grande con panel lateral y lista de jugadas.
 - **Emotes**, revancha, prejugadas, tablas, rendición y frenesí cuando el reloj baja de 20 segundos.
 
 ## Desarrollo
@@ -74,6 +77,9 @@ node scripts/e2e-stockfish.cjs
   https://github.com/official-stockfish/Stockfish. La compilación a WebAssembly es de stockfish.js
   (https://github.com/nmrugg/stockfish.js, paquete npm `stockfish@19.0.2`); sus archivos
   `stockfish-19-lite-single.js` y `.wasm` se distribuyen sin modificar en `public/stockfish/`.
+- Las **piezas del tablero clásico** son el juego «cburnett» de Colin M.L. Burnett, licencia GPLv2 o
+  posterior, tomadas de Lichess (https://github.com/lichess-org/lila, `public/piece/cburnett/`). Los SVG
+  van sin modificar en `src/stage/classic/pieces/`.
 - Por incluir Stockfish, Reyes de Neón se distribuye también bajo **GPL-3.0-or-later** (ver [LICENSE](LICENSE)).
   Código fuente completo: https://github.com/dieschneiderg-lang/reyes-de-neon.
 

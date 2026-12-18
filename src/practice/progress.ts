@@ -4,15 +4,23 @@
  *  - Rating de práctica, ejercicios puntuados y aciertos.
  *  - Jugados y resueltos a la primera: bitsets compactos por índice global del ejercicio (base64).
  *  - Aciertos y fallos por tema; tiempo y ejercicios de hoy (meta: 15 min al día); racha de días.
+ *  - Cola de repaso espaciado (v2): los ejercicios fallados vuelven a 1, 3, 7, 16 y 35 días (ver srs.ts).
+ *
+ * Versiones: v1 no tenía cola de repaso; se lee igual (los campos son los mismos) y la cola empieza vacía.
+ * El rating NO se toca en los repasos (peso 0): repetir un ejercicio que ya viste mide memoria, no visión
+ * táctica, y el rating debe seguir comparándose con el de los ejercicios nuevos (como en Lichess).
  *
  * Robusto: si lo guardado está roto o es de otra versión, se rescata lo que se pueda y nunca lanza.
  * Antes de cada cambio se relee lo guardado por si otra pestaña escribió algo más nuevo.
  */
 import { START_RATING, isDifficulty, updateRating, MIN_RATING, MAX_RATING, type Difficulty } from './rating';
 import { isPuzzleThemeId, type PuzzleThemeId } from './themes';
+import { dayNumber, srsDecode, srsDue, srsDueCount, srsEncode, srsRecord, type SrsChange, type SrsEntry } from './srs';
 
 export const PRACTICE_STORAGE_KEY = 'reyes-de-neon:practica';
-export const PRACTICE_VERSION = 1;
+export const PRACTICE_VERSION = 2;
+/** Tope de la cola de repaso (~6 bytes por entrada guardada: sobra para años de práctica). */
+export const MAX_REVIEW_QUEUE = 600;
 /** Meta diaria: 15 minutos. */
 export const DAILY_GOAL_MS = 15 * 60 * 1000;
 /** Tope del bitset (bits): de sobra para la base actual y protege ante datos absurdos. */
@@ -111,6 +119,8 @@ export interface PracticeState {
   themes: Partial<Record<PuzzleThemeId, ThemeStats>>;
   streak: { current: number; best: number; lastDay: string | null };
   today: { day: string; ms: number; count: number };
+  /** Cola de repaso: clave = índice global del ejercicio. */
+  review: SrsEntry<number>[];
 }
 
 export function createPracticeState(now: number): PracticeState {
@@ -125,6 +135,7 @@ export function createPracticeState(now: number): PracticeState {
     themes: {},
     streak: { current: 0, best: 0, lastDay: null },
     today: { day: dayKey(now), ms: 0, count: 0 },
+    review: [],
   };
 }
 
@@ -137,6 +148,10 @@ function isRecord(x: unknown): x is Record<string, unknown> {
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isPuzzleIndex(x: unknown): x is number {
+  return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < MAX_BITS;
+}
 
 /** De texto guardado a estado válido. Nunca lanza. */
 export function loadPracticeState(raw: string | null, now: number): PracticeState {
@@ -179,6 +194,8 @@ export function loadPracticeState(raw: string | null, now: number): PracticeStat
       typeof today.day === 'string' && DAY_RE.test(today.day)
         ? { day: today.day, ms: int(today.ms, 0, 0, 24 * 3600 * 1000), count: int(today.count, 0) }
         : base.today,
+    // v1 no tiene `rev`: cola vacía. Lo demás se conserva tal cual.
+    review: srsDecode(data.rev, isPuzzleIndex, MAX_REVIEW_QUEUE),
   };
 }
 
@@ -197,6 +214,7 @@ export function serializePracticeState(s: PracticeState): string {
     themes,
     streak: s.streak,
     today: s.today,
+    rev: srsEncode(s.review),
   });
 }
 
@@ -224,14 +242,37 @@ export interface RecordInput {
   gi: number;
   puzzleRating: number;
   themes: readonly PuzzleThemeId[];
+  /** Resuelto a la primera (sin errores, pistas ni solución). */
   win: boolean;
+  /** true si se sirvió como repaso (de la cola). Nunca puntúa. */
+  review?: boolean;
 }
 
 export interface RecordResult {
-  /** false si el ejercicio ya estaba jugado: no puntúa otra vez. */
+  /** false si el ejercicio ya estaba jugado o era un repaso: no puntúa. */
   rated: boolean;
   delta: number;
   rating: number;
+  /** Qué le pasó en la cola de repaso. */
+  srs: SrsChange<number>;
+}
+
+// ── Repaso ───────────────────────────────────────────────────────────────────
+
+/** Repasos vencidos hoy. */
+export function dueReviewCount(s: PracticeState, now: number): number {
+  return srsDueCount(s.review, dayNumber(now));
+}
+
+/** Siguiente repaso vencido (índice global), o null. `exclude`: el actual o los recientes. */
+export function nextDueReview(s: PracticeState, now: number, exclude?: ReadonlySet<number>): number | null {
+  for (const e of srsDue(s.review, dayNumber(now))) if (!exclude?.has(e.key)) return e.key;
+  return null;
+}
+
+/** ¿Está en la cola (vencido o no)? */
+export function isInReview(s: PracticeState, gi: number): boolean {
+  return s.review.some((e) => e.key === gi);
 }
 
 function rollToday(s: PracticeState, now: number): PracticeState['today'] {
@@ -249,10 +290,11 @@ export function applyResult(s: PracticeState, input: RecordInput, now: number): 
     const current = streak.lastDay === previousDayKey(now) ? streak.current + 1 : 1;
     streak = { current, best: Math.max(streak.best, current), lastDay: day };
   }
-  if (bitGet(s.played, input.gi)) {
+  const srs = srsRecord(s.review, input.gi, input.win, dayNumber(now), { review: input.review === true, max: MAX_REVIEW_QUEUE });
+  if (input.review === true || bitGet(s.played, input.gi)) {
     return {
-      state: { ...s, streak, today: { ...today, count: today.count + 1 } },
-      result: { rated: false, delta: 0, rating: s.rating },
+      state: { ...s, streak, today: { ...today, count: today.count + 1 }, review: srs.queue, played: bitSet(s.played, input.gi) },
+      result: { rated: false, delta: 0, rating: s.rating, srs: srs.change },
     };
   }
   const up = updateRating(s.rating, s.games, input.puzzleRating, input.win);
@@ -272,8 +314,9 @@ export function applyResult(s: PracticeState, input: RecordInput, now: number): 
     themes,
     streak,
     today: { ...today, count: today.count + 1 },
+    review: srs.queue,
   };
-  return { state, result: { rated: true, delta: up.delta, rating: up.rating } };
+  return { state, result: { rated: true, delta: up.delta, rating: up.rating, srs: srs.change } };
 }
 
 export interface PracticeStoreOptions {
@@ -331,13 +374,33 @@ export class PracticeStore {
   }
 
   record(input: RecordInput): RecordResult {
-    let result: RecordResult = { rated: false, delta: 0, rating: this.state.rating };
+    let result: RecordResult = { rated: false, delta: 0, rating: this.state.rating, srs: { kind: 'none', key: input.gi } };
     this.update((s) => {
       const r = applyResult(s, input, this.now());
       result = r.result;
       return r.state;
     });
     return result;
+  }
+
+  /** Repasos vencidos hoy. */
+  dueReviewCount(): number {
+    return dueReviewCount(this.state, this.now());
+  }
+
+  /** Siguiente repaso vencido (índice global, para PuzzleBank.byGlobalIndex), o null. */
+  nextDueReview(exclude?: ReadonlySet<number>): number | null {
+    return nextDueReview(this.state, this.now(), exclude);
+  }
+
+  /** Tamaño total de la cola (vencidos o no). */
+  reviewQueueSize(): number {
+    return this.state.review.length;
+  }
+
+  /** Quita un ejercicio de la cola (p. ej. si ya no existe en la base). */
+  dropReview(gi: number): void {
+    this.update((s) => (isInReview(s, gi) ? { ...s, review: s.review.filter((e) => e.key !== gi) } : s));
   }
 
   /** Suma tiempo de práctica de hoy. */

@@ -150,6 +150,10 @@ function Lobby(props: { mode: 'host' | 'join'; join?: string }) {
         haptic('error');
         setError(e);
       }),
+      session.events.on('peerOutdated', ({ message }) => {
+        audio.play('ui-error');
+        toast(message, 'bad', 6000);
+      }),
       session.events.on('opponent', ({ info }) => {
         if (info) {
           audio.play('opponent-joined');
@@ -197,7 +201,7 @@ function Lobby(props: { mode: 'host' | 'join'; join?: string }) {
     const url = roomLink(code, shareBaseUrl());
     const res = await share({
       title: 'Reyes de Neón',
-      text: `¡Te reto en Reyes de Neón! Ajedrez relámpago a ${hostTc.name} (${hostTc.tagline}). Entra con este enlace o con el código ${code}:`,
+      text: `¡Te reto en Reyes de Neón! ${hostTc.pace === 'long' ? 'Partida seria' : 'Ajedrez relámpago'} a ${hostTc.name} (${hostTc.tagline}). Entra con este enlace o con el código ${code}:`,
       url,
     });
     if (res === 'copied') toast('Enlace copiado: pégalo en tu chat', 'good');

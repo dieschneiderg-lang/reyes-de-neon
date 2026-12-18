@@ -1,0 +1,494 @@
+/* ── Análisis de partida ─────────────────────────────────────────────────── */
+/* Móvil: una columna que se desplaza (tablero arriba, análisis debajo). Escritorio: tablero grande y
+   panel lateral. Sobrio a propósito: es la pantalla de estudiar. */
+
+/* Colores de las clases de jugada (texto, relleno y trazo). */
+.mc--best { color: var(--lime); }
+.mc--good { color: var(--text); }
+.mc--inaccuracy { color: var(--gold); }
+.mc--mistake { color: var(--orange); }
+.mc--blunder { color: var(--red); }
+.mc-stroke--inaccuracy { stroke: var(--gold); }
+.mc-stroke--mistake { stroke: var(--orange); }
+.mc-stroke--blunder { stroke: var(--red); }
+
+.review {
+  overflow: hidden;
+}
+.review__layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3) calc(var(--sp-4) + var(--safe-bottom));
+}
+/* La columna se desplaza: sus piezas no se encogen (si no, la gráfica y la lista se aplastan). */
+.review__layout > *,
+.review__side > * {
+  flex-shrink: 0;
+}
+.review-flip {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  border: 2px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--text);
+}
+.review-flip:active {
+  transform: scale(0.94);
+}
+
+/* Tablero + barra de evaluación + navegación */
+.review__board-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.review__players {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-dim);
+  min-width: 0;
+}
+.review__player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review__vs {
+  color: var(--text-mute);
+  font-weight: 400;
+}
+.review__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.review__dot--w {
+  background: var(--piece-w-fill);
+  box-shadow: 0 0 0 1.5px var(--piece-w-stroke);
+}
+.review__dot--b {
+  background: var(--piece-b-fill);
+  box-shadow: 0 0 0 1.5px var(--piece-b-stroke);
+}
+.review__board-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+.review__board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.review-evalbar {
+  position: relative;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--piece-b-fill);
+  border: 1px solid var(--line);
+}
+.review-evalbar__white {
+  position: absolute;
+  inset: 0;
+  background: var(--piece-w-fill);
+  transform-origin: 50% 100%;
+  transition: transform var(--t-med) var(--ease-out);
+}
+.review-evalbar.is-flipped .review-evalbar__white {
+  transform-origin: 50% 0%;
+}
+.review-evalbar__text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  text-align: center;
+  font-size: 0.56rem;
+  font-weight: 800;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  margin: 0 auto;
+  line-height: 1;
+}
+.review-evalbar__text.is-white {
+  color: var(--piece-b-fill);
+}
+.review-evalbar__text.is-black {
+  color: var(--piece-w-fill);
+  bottom: auto;
+  top: 4px;
+}
+.review-evalbar.is-flipped .review-evalbar__text.is-white {
+  bottom: auto;
+  top: 4px;
+}
+.review-evalbar.is-flipped .review-evalbar__text.is-black {
+  top: auto;
+  bottom: 4px;
+}
+
+.review-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.review-nav__btn {
+  min-height: 52px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  -webkit-tap-highlight-color: transparent;
+}
+.review-nav__btn:active {
+  transform: scale(0.96);
+}
+.review-nav__btn:disabled {
+  opacity: 0.35;
+}
+.review-nav__pos {
+  min-width: 56px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* Panel lateral */
+.review__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.review-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.review-progress.is-off {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.review-progress__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.review-progress__msg {
+  margin: 0;
+  flex: 1 1 auto;
+  color: var(--text-dim);
+}
+.review-progress__bar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--bg-3);
+  overflow: hidden;
+}
+.review-progress__fill {
+  height: 100%;
+  background: var(--cyan);
+  transform-origin: 0 50%;
+  transition: transform var(--t-fast) linear;
+}
+.review-empty {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.review-graph {
+  display: block;
+  width: 100%;
+  height: 84px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.review-graph__bg {
+  fill: var(--piece-b-fill);
+}
+.review-graph__area {
+  fill: var(--piece-w-fill);
+  opacity: 0.85;
+}
+.review-graph__mid {
+  stroke: var(--text-mute);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.review-graph__line {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 1.5;
+}
+.review-graph__dot {
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.review-graph__cursor {
+  stroke: var(--magenta);
+  stroke-width: 2;
+}
+
+.review-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+.review-summary__side {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'name name'
+    'acc lbl'
+    'cnt cnt';
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+}
+.review-summary__side.is-me {
+  border-color: rgba(var(--cyan-rgb), 0.6);
+}
+.review-summary__name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.review-summary__acc {
+  grid-area: acc;
+  font-size: var(--fs-xl);
+  color: var(--text);
+}
+.review-summary__lbl {
+  grid-area: lbl;
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+}
+.review-summary__counts {
+  grid-area: cnt;
+  display: flex;
+  gap: var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.review-move {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.review-move p {
+  margin: 0;
+}
+.review-move__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.review-move__head b {
+  font-size: var(--fs-md);
+}
+.review-move__class {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.review-move__dim {
+  color: var(--text-mute);
+}
+.review-move__best.is-good {
+  color: var(--lime);
+}
+.review-move__best.is-bad {
+  color: var(--text);
+}
+.review-move__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.review-move__actions .btn {
+  flex: 1 1 auto;
+}
+
+.review-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.review-lines__line {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.review-lines__score {
+  font-weight: 800;
+  color: var(--cyan);
+}
+.review-lines__line:first-child .review-lines__score {
+  color: var(--lime);
+}
+.review-lines__pv {
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lista de jugadas: tabla de tres columnas. */
+.review-moves {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  padding: var(--sp-1);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.review-moves__row {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr;
+  align-items: center;
+}
+.review-moves__row:nth-child(even) {
+  background: var(--bg-2);
+  border-radius: var(--r-sm);
+}
+.review-moves__no {
+  padding-left: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-mute);
+}
+.review-moves__cell {
+  min-height: 32px;
+  padding: 0 var(--sp-2);
+  text-align: left;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.review-moves__cell.mc--good,
+.review-moves__cell.mc--best {
+  color: var(--text);
+}
+.review-moves__cell.mc--best .review-moves__sym::after {
+  content: '';
+}
+.review-moves__cell.is-empty {
+  color: var(--text-mute);
+}
+.review-moves__cell.is-current {
+  background: rgba(var(--cyan-rgb), 0.22);
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+.review-moves__sym {
+  margin-left: 2px;
+}
+/* «Destacar las mejores»: un punto verde discreto en las jugadas que coinciden con el motor. */
+.review-moves__cell.mc--best::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+  vertical-align: 2px;
+}
+
+/* ── Escritorio: tablero grande a la izquierda, análisis a la derecha ───── */
+@media (min-width: 960px) and (orientation: landscape) {
+  .app-shell.review {
+    --review-side: 400px;
+    --review-board: min(calc(100dvh - 190px), calc(100vw - var(--review-side) - 120px));
+    max-width: none;
+  }
+  .review__layout {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--sp-5);
+    overflow: hidden;
+    padding: 0 var(--sp-4) var(--sp-4);
+  }
+  .review__board-col {
+    width: calc(var(--review-board) + 22px);
+    flex: 0 0 auto;
+  }
+  .review__board-row {
+    grid-template-columns: 16px var(--review-board);
+  }
+  .review__board {
+    width: var(--review-board);
+    height: var(--review-board);
+  }
+  .review__side {
+    width: var(--review-side);
+    flex: 0 0 auto;
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .review-moves {
+    max-height: none;
+    flex: 1 1 auto;
+    flex-shrink: 1;
+    min-height: 140px;
+  }
+}
+
+.reduced-motion .review-evalbar__white,
+.reduced-motion .review-progress__fill {
+  transition: none;
+}

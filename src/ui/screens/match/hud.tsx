@@ -11,12 +11,15 @@ export const EMOTE_BUBBLE_MS = 2_500;
 
 export function Clock(props: { color: Color; ms: number; running: boolean }) {
   const frenzy = props.ms < FRENZY_MS;
+  const text = formatClock(props.ms);
   const cls = ['match-clock', 'tabular'];
   if (props.running) cls.push('is-running');
   if (frenzy) cls.push('is-frenzy');
+  // «1:00:35» (ritmo de torneo): una talla menos para que quepa en el mismo hueco.
+  if (text.length > 5) cls.push('is-hours');
   return (
     <div class={cls.join(' ')} data-testid={`clock-${props.color}`} role="timer" aria-label={`Reloj ${props.color === 'w' ? 'de blancas' : 'de negras'}`}>
-      <span class="match-clock__value">{formatClock(props.ms)}</span>
+      <span class="match-clock__value">{text}</span>
     </div>
   );
 }

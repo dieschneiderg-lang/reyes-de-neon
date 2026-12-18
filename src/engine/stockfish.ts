@@ -20,20 +20,51 @@ import { BotEngine } from './bot';
 import { loadPosition, toMoveInput, type BotThinkRequest, type BotThinkResult } from './think';
 import { planTime } from './timeman';
 import * as BD from './board';
+import {
+  createStockfishWorker,
+  infoScoreCp,
+  parseBestmove,
+  parseUciInfo,
+  parseUciSpinOption,
+  positionCommand,
+  uciLines,
+  type UciSpinOption,
+} from './uci';
 
-/** Ruta del motor, relativa a la raíz de la app (`base` de Vite). El .wasm va al lado del .js. */
-export const STOCKFISH_SCRIPT = 'stockfish/stockfish-19-lite-single.js';
+export { positionCommand, STOCKFISH_SCRIPT, stockfishUrl } from './uci';
 /** Tiempo máximo para que Stockfish cargue y conteste `readyok`. */
 export const STOCKFISH_LOAD_TIMEOUT_MS = 8_000;
 /** Margen sobre `movetime` antes de dar a Stockfish por colgado en una jugada. */
 export const STOCKFISH_HANG_GRACE_MS = 2_500;
-/** Tope de tiempo por jugada (turbo de 1–3 min: con esto le sobra fuerza). */
+/**
+ * Tope de tiempo por jugada en relámpago (1–3 min). En ritmos largos el tope lo pone `planTime`
+ * (hasta `LONG_THINK_CAP_MS[5]`); este valor solo se usa si se pasa como `maxMoveMs`.
+ */
 export const STOCKFISH_MAX_MOVE_MS = 1_200;
+/**
+ * Con fuerza limitada (`elo`), Stockfish elige su jugada «débil» a poca profundidad y pensar más no le
+ * da fuerza: solo gasta batería. Este tope deja una pausa natural sin hacer esperar.
+ */
+export const STOCKFISH_ELO_MAX_MOVE_MS = 1_500;
+/** Rango de `UCI_Elo` de Stockfish 19 por si el motor no lo anuncia (lo normal es leerlo de `uci`). */
+export const STOCKFISH_ELO_RANGE: Readonly<{ min: number; max: number }> = Object.freeze({ min: 1320, max: 3190 });
 const MIN_MOVE_MS = 10;
 /** Tabla hash pequeña: pensada para móviles modestos. */
 const HASH_MB = 16;
 /** Nivel del motor propio que sustituye a Stockfish. */
 const FALLBACK_LEVEL: BotLevel = 4;
+
+/**
+ * Nivel del motor propio que sustituye a un Stockfish con Elo limitado si este no arranca: el más
+ * cercano según la calibración (`BOT_ELO` de meta: nivel 2 ≈ 1500, nivel 3 ≈ 2650; el corte va en el
+ * punto medio). No se importa de meta para no cruzar módulos.
+ */
+export function fallbackLevelForElo(elo: number): BotLevel {
+  if (!Number.isFinite(elo)) return FALLBACK_LEVEL;
+  if (elo < 1125) return 1;
+  if (elo < 2075) return 2;
+  return 3;
+}
 
 export type StockfishStatus = 'loading' | 'ready' | 'fallback';
 
@@ -51,7 +82,15 @@ export interface StockfishEngineOptions {
   createFallback?: () => ThinkingEngine;
   loadTimeoutMs?: number;
   hangGraceMs?: number;
+  /** Tope de tiempo por jugada. Por defecto lo decide `planTime` según el reloj (más en ritmos largos). */
   maxMoveMs?: number;
+  /**
+   * Fuerza limitada: Elo objetivo (escala de Stockfish, `UCI_LimitStrength` + `UCI_Elo`). Se ajusta al
+   * rango que anuncia el motor (1320–3190 en Stockfish 19). Sin `elo`, juega a tope.
+   */
+  elo?: number;
+  /** Nivel del motor propio de plan B. Por defecto: 4 a tope, o `fallbackLevelForElo(elo)`. */
+  fallbackLevel?: BotLevel;
 }
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -80,29 +119,19 @@ function abortError(): Error {
   return error;
 }
 
-/** URL absoluta del motor, respetando la subruta en la que se sirve la app (GitHub Pages, APK…). */
-export function stockfishUrl(): string {
-  const base = import.meta.env.BASE_URL || '/';
-  const href = typeof location !== 'undefined' ? location.href : 'http://localhost/';
-  return new URL(`${base.endsWith('/') ? base : `${base}/`}${STOCKFISH_SCRIPT}`, href).href;
-}
-
-function defaultCreateWorker(): Worker {
-  if (typeof Worker === 'undefined') throw new Error('Sin Web Workers.');
-  if (typeof WebAssembly !== 'object') throw new Error('Sin WebAssembly.');
-  return new Worker(stockfishUrl());
-}
-
-/** Comando UCI `position` para la petición. */
-export function positionCommand(req: Pick<BotThinkRequest, 'moves' | 'startFen'>): string {
-  const head = req.startFen !== undefined ? `position fen ${req.startFen.trim()}` : 'position startpos';
-  return req.moves.length > 0 ? `${head} moves ${req.moves.join(' ')}` : head;
-}
-
-/** Tiempo de búsqueda para Stockfish según el reloj (misma gestión que el motor propio, con tope propio). */
-export function stockfishMoveTime(clockMs: number, incMs: number, maxMoveMs = STOCKFISH_MAX_MOVE_MS): number {
+/**
+ * Tiempo de búsqueda para Stockfish según el reloj (misma gestión que el motor propio: 1,2 s de tope en
+ * relámpago y hasta 8 s en ritmos largos). `maxMoveMs` lo recorta aún más.
+ */
+export function stockfishMoveTime(clockMs: number, incMs: number, maxMoveMs = Infinity): number {
   const plan = planTime(5, clockMs, incMs);
   return Math.max(MIN_MOVE_MS, Math.round(Math.min(plan.hardMs, maxMoveMs)));
+}
+
+/** Ajusta un Elo pedido al rango del motor (entero). */
+export function clampElo(elo: number, range: { min: number; max: number } = STOCKFISH_ELO_RANGE): number {
+  if (!Number.isFinite(elo)) return range.max;
+  return Math.round(Math.min(range.max, Math.max(range.min, elo)));
 }
 
 export class StockfishEngine {
@@ -111,6 +140,11 @@ export class StockfishEngine {
   private readonly loadTimeoutMs: number;
   private readonly hangGraceMs: number;
   private readonly maxMoveMs: number;
+  private readonly targetElo: number | null;
+  private readonly fallbackLevel: BotLevel;
+  /** Opción `UCI_Elo` tal y como la anuncia el motor (null hasta `uciok`, o si no la tiene). */
+  private eloOption: UciSpinOption | null = null;
+  private appliedElo: number | null = null;
   private worker: Worker | null = null;
   private fallback: ThinkingEngine | null = null;
   private loadTimer: Timer | null = null;
@@ -125,11 +159,13 @@ export class StockfishEngine {
   private disposed = false;
 
   constructor(opts: StockfishEngineOptions = {}) {
-    this.createWorker = opts.createWorker ?? defaultCreateWorker;
+    this.createWorker = opts.createWorker ?? createStockfishWorker;
     this.createFallback = opts.createFallback ?? (() => new BotEngine());
     this.loadTimeoutMs = opts.loadTimeoutMs ?? STOCKFISH_LOAD_TIMEOUT_MS;
     this.hangGraceMs = opts.hangGraceMs ?? STOCKFISH_HANG_GRACE_MS;
-    this.maxMoveMs = opts.maxMoveMs ?? STOCKFISH_MAX_MOVE_MS;
+    this.targetElo = opts.elo !== undefined && Number.isFinite(opts.elo) ? opts.elo : null;
+    this.maxMoveMs = opts.maxMoveMs ?? (this.targetElo !== null ? STOCKFISH_ELO_MAX_MOVE_MS : Infinity);
+    this.fallbackLevel = opts.fallbackLevel ?? (this.targetElo !== null ? fallbackLevelForElo(this.targetElo) : FALLBACK_LEVEL);
     // Empieza a cargar ya: la descarga corre durante la intro de la partida.
     this.boot();
   }
@@ -138,9 +174,27 @@ export class StockfishEngine {
     return this.statusValue;
   }
 
-  /** true si Stockfish no está disponible y juega el motor propio (nivel 4) en su lugar. */
+  /** true si Stockfish no está disponible y juega el motor propio en su lugar. */
   get usingFallback(): boolean {
     return this.statusValue === 'fallback';
+  }
+
+  /** Elo pedido (null = a tope). */
+  get requestedElo(): number | null {
+    return this.targetElo;
+  }
+
+  /**
+   * Elo con el que juega de verdad Stockfish (ajustado al rango del motor), o null si juega a tope o
+   * aún no ha arrancado. Con el plan B activo no significa nada: mira `usingFallback`.
+   */
+  get elo(): number | null {
+    return this.appliedElo;
+  }
+
+  /** Nivel del motor propio que juega si Stockfish falla. */
+  get fallbackBotLevel(): BotLevel {
+    return this.fallbackLevel;
   }
 
   /** Avisa de cada cambio de estado; llama enseguida con el estado actual. Devuelve la baja. */
@@ -225,11 +279,9 @@ export class StockfishEngine {
     this.worker = worker;
     worker.onmessage = (event: MessageEvent<unknown>) => {
       if (this.worker !== worker) return;
-      const data = event.data;
-      if (typeof data !== 'string') return;
-      for (const line of data.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed !== '') this.onLine(trimmed);
+      for (const line of uciLines(event.data)) {
+        if (this.worker !== worker) return;
+        this.onLine(line);
       }
     };
     worker.onerror = (event: ErrorEvent) => {
@@ -251,8 +303,26 @@ export class StockfishEngine {
   }
 
   private onLine(line: string): void {
+    if (line.startsWith('option ')) {
+      const option = parseUciSpinOption(line);
+      if (option?.name === 'UCI_Elo') this.eloOption = option;
+      return;
+    }
     if (line === 'uciok') {
+      if (this.statusValue !== 'loading') return;
       this.send(`setoption name Hash value ${HASH_MB}`);
+      if (this.targetElo !== null) {
+        if (!this.eloOption) {
+          // Sin `UCI_Elo` jugaría a tope: mejor el motor propio a un nivel parecido.
+          console.warn('[stockfish] el motor no admite UCI_Elo; juega el motor propio');
+          this.switchToFallback();
+          return;
+        }
+        const elo = clampElo(this.targetElo, this.eloOption);
+        this.send('setoption name UCI_LimitStrength value true');
+        this.send(`setoption name UCI_Elo value ${elo}`);
+        this.appliedElo = elo;
+      }
       this.send('isready');
       return;
     }
@@ -305,23 +375,14 @@ export class StockfishEngine {
   private onInfo(line: string): void {
     const pending = this.pending;
     if (!pending || !pending.searching || this.staleBestmoves > 0) return;
-    const t = line.split(/\s+/);
-    for (let i = 1; i < t.length - 1; i++) {
-      const key = t[i];
-      if (key === 'depth') pending.depth = Number(t[i + 1]) || pending.depth;
-      else if (key === 'nodes') pending.nodes = Number(t[i + 1]) || pending.nodes;
-      else if (key === 'score') {
-        const kind = t[i + 1];
-        const value = Number(t[i + 2]);
-        if (!Number.isFinite(value)) continue;
-        if (kind === 'cp') {
-          pending.scoreCp = value;
-          pending.mateIn = null;
-        } else if (kind === 'mate') {
-          pending.mateIn = value;
-          pending.scoreCp = value > 0 ? 30_000 - value : -30_000 - value;
-        }
-      } else if (key === 'pv') break;
+    const info = parseUciInfo(line);
+    if (!info || info.multipv !== 1) return;
+    if (info.depth) pending.depth = info.depth;
+    if (info.nodes) pending.nodes = info.nodes;
+    const score = infoScoreCp(info);
+    if (score !== null) {
+      pending.scoreCp = score;
+      pending.mateIn = info.mate;
     }
   }
 
@@ -335,7 +396,7 @@ export class StockfishEngine {
     pending.searching = false;
     if (pending.watchdog) clearTimeout(pending.watchdog);
     pending.watchdog = null;
-    const uci = line.split(/\s+/)[1] ?? '';
+    const uci = parseBestmove(line) ?? '';
     if (!pending.legal.has(uci)) {
       // Respuesta rara (o «(none)»): esta jugada la resuelve el plan B, sin abandonar Stockfish.
       console.warn(`[stockfish] bestmove inesperado "${uci}"; esta jugada la hace el motor propio`);
@@ -386,7 +447,7 @@ export class StockfishEngine {
     }
     pending.delegated = true;
     const waited = performance.now() - pending.startedAt;
-    const req: BotThinkRequest = { ...pending.req, level: FALLBACK_LEVEL, clockMs: Math.max(0, pending.req.clockMs - waited) };
+    const req: BotThinkRequest = { ...pending.req, level: this.fallbackLevel, clockMs: Math.max(0, pending.req.clockMs - waited) };
     engine.think(req).then(
       (result) => {
         if (this.pending !== pending) return;
@@ -434,6 +495,7 @@ export class StockfishEngine {
     this.worker = null;
     this.staleBestmoves = 0;
     this.lastMoves = null;
+    this.appliedElo = null;
     worker.onmessage = null;
     worker.onerror = null;
     worker.onmessageerror = null;
@@ -450,7 +512,42 @@ export class StockfishEngine {
   }
 }
 
-/** Motor del bot para un nivel: Stockfish en el 5, el motor propio en los demás. */
+/**
+ * Bot de Stockfish con fuerza limitada por Elo (o a tope sin `elo`). Misma interfaz que `BotEngine`;
+ * el `level` de las peticiones solo se usa para la gestión de tiempo. Si Stockfish no arranca, juega
+ * el motor propio al nivel `fallbackLevelForElo(elo)` y avisa por `onStatus('fallback')`.
+ *
+ *   const bot = createStockfishBot({ elo: 1800 });
+ *   const { move } = await bot.think({ moves, level: 5, clockMs, incMs });
+ */
+export function createStockfishBot(opts: StockfishEngineOptions = {}): StockfishEngine {
+  return new StockfishEngine(opts);
+}
+
+/**
+ * Elo de Stockfish (escala `UCI_Elo`) de los bots intermedios 6–10. Son el Elo nominal del bot (meta
+ * los usa tal cual en `BOT_ELO`). No se importa de meta para no cruzar módulos.
+ */
+export const STOCKFISH_LEVEL_ELO: Readonly<Partial<Record<BotLevel, number>>> = Object.freeze({
+  6: 1400,
+  7: 1600,
+  8: 1800,
+  9: 2000,
+  10: 2200,
+});
+
+/** ¿Este nivel lo juega Stockfish (a tope o limitado)? Sirve para avisar de la descarga. */
+export function isStockfishLevel(level: BotLevel): boolean {
+  return level === 5 || STOCKFISH_LEVEL_ELO[level] !== undefined;
+}
+
+/**
+ * Motor del bot para un nivel: Stockfish a tope en el 5, Stockfish con Elo limitado en el 6–10 (plan B:
+ * el motor propio al nivel más parecido) y el motor propio en el 1–4.
+ */
 export function createBotEngine(level: BotLevel): BotEngine | StockfishEngine {
-  return level === 5 ? new StockfishEngine() : new BotEngine();
+  if (level === 5) return new StockfishEngine();
+  const elo = STOCKFISH_LEVEL_ELO[level];
+  if (elo !== undefined) return createStockfishBot({ elo });
+  return new BotEngine();
 }

@@ -6,6 +6,7 @@ import { BOT_LEVELS, TIME_CONTROLS } from '../../../shared/types';
 import { Button, EloTag, Sheet, TopBar, TrophyIcon } from '../../components';
 import { EmoteIcon } from '../../components/emotes';
 import { LeagueBadge, leagueColorVar } from '../../components/league';
+import { go } from '../../nav';
 import { audio, elo, haptic, profile, store, toast } from '../../services';
 import {
   OUTCOME_LABELS,
@@ -131,7 +132,8 @@ export function EloInfoSheet(props: { open: boolean; onClose: () => void }) {
         </p>
         <p>
           Se guarda <b>solo en este teléfono</b> y se mide contra tus amigos y contra los bots (cada bot tiene un Elo fijo,
-          estimado enfrentándolo a Stockfish). Todos los ritmos (Bala, Turbo, Blitz) cuentan para el mismo Elo.
+          estimado enfrentándolo a Stockfish). Todos los ritmos, del Bala al Torneo, cuentan para el mismo Elo (en el
+          historial verás con qué ritmo jugaste cada partida).
         </p>
         <p>
           <b>No es comparable</b> con tu Elo de Lichess, Chess.com o la FIDE: cada sitio tiene su propia población de
@@ -416,6 +418,16 @@ function modeLabel(m: MatchSummary): string {
   return 'Online';
 }
 
+/** Abre el análisis de una partida guardada (solo las que tienen jugadas: las antiguas no). */
+function openReview(m: MatchSummary): void {
+  if (!m.moves || !m.color) return;
+  audio.play('ui-open');
+  haptic('tap');
+  const me = profile.value.name;
+  const names = m.color === 'w' ? { w: me, b: m.opponentName } : { w: m.opponentName, b: me };
+  go({ name: 'review', game: { moves: m.moves.split(' '), startFen: m.startFen, myColor: m.color, names } });
+}
+
 function History() {
   const list = profile.value.history;
   const now = Date.now();
@@ -434,7 +446,19 @@ function History() {
                 <span class="profile-match__sub">
                   {modeLabel(m)} · {TIME_CONTROLS[m.timeControl].name} · {shortReason(m.reason, m.outcome)}
                 </span>
-                <span class="profile-match__ago">{timeAgo(m.at, now)}</span>
+                <span class="profile-match__ago">
+                  {timeAgo(m.at, now)}
+                  {m.moves && m.color ? (
+                    <button
+                      type="button"
+                      class="profile-match__analyze"
+                      data-testid={`history-analyze-${i}`}
+                      onClick={() => openReview(m)}
+                    >
+                      Analizar
+                    </button>
+                  ) : null}
+                </span>
               </span>
               <span class="profile-match__deltas">
                 <span class="profile-match__delta display tabular">

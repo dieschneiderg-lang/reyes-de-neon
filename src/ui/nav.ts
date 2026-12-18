@@ -17,6 +17,16 @@ export type GameSetup =
       receivedAt: number;
     };
 
+/** Partida para el análisis (pantalla `review`): desde el final de una partida o desde el historial. */
+export interface ReviewSetup {
+  /** Jugadas en UCI desde `startFen` (o la posición inicial). */
+  moves: string[];
+  startFen?: string;
+  /** Tu color: orienta el tablero y decide cuáles son «tus» errores. */
+  myColor: Color;
+  names: Record<Color, string>;
+}
+
 export type Route =
   | { name: 'home' }
   /**
@@ -33,7 +43,9 @@ export type Route =
    * Práctica de ejercicios. Sin `play`: la pantalla principal (rating, temas…). Con `play`: un ejercicio
    * tras otro; `theme` null = al azar (como Lichess), o el id de tema de Lichess elegido.
    */
-  | { name: 'practice'; play?: { theme: string | null } };
+  | { name: 'practice'; play?: { theme: string | null } }
+  /** Análisis de una partida con Stockfish (tablero clásico siempre). */
+  | { name: 'review'; game: ReviewSetup };
 
 export type RouteName = Route['name'];
 

@@ -25,6 +25,7 @@ import {
   isTimeControlId,
   makeSummary,
   MAX_TACTIC_COUNT,
+  sanitizeSavedMoves,
 } from './profile';
 import type { Profile } from './profile';
 import { sanitizeTrophies, trophyDelta } from './trophies';
@@ -48,6 +49,12 @@ export interface MatchOutcomeInput {
    * lo jugó el plan B). Sin indicar, `botLevel`.
    */
   botEloLevel?: BotLevel;
+  /** Jugadas de la partida (UCI), para poder analizarla desde el historial. Opcional. */
+  moves?: readonly string[];
+  /** Color con el que jugaste (obligatorio para guardar las jugadas). */
+  color?: 'w' | 'b';
+  /** FEN inicial, solo si no es la posición de salida. */
+  startFen?: string;
 }
 
 export interface MatchRewards {
@@ -200,6 +207,10 @@ export function resolveMatch(
     timeControl: isTimeControlId(data.timeControl) ? data.timeControl : profile.lastTimeControl,
     ratingBefore: eloChange?.before,
     ratingAfter: eloChange?.after,
+    // makeSummary valida las jugadas, el color y el FEN (lo que no encaje, no se guarda).
+    moves: Array.isArray(data.moves) ? sanitizeSavedMoves(data.moves) : undefined,
+    color: data.color === 'w' || data.color === 'b' ? data.color : undefined,
+    startFen: typeof data.startFen === 'string' ? data.startFen : undefined,
   });
 
   const next: Profile = {

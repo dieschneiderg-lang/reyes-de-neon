@@ -102,6 +102,8 @@ const ERROR_MESSAGES: Record<NetErrorCode, string> = {
 
 const MESSAGES = {
   badCode: 'Ese código no es válido: son 5 letras o números. Revisa el link que te pasaron.',
+  peerOutdated:
+    'Tu rival necesita actualizar el juego para jugar a ritmo largo: que recargue la página (o actualice la app) y vuelva a entrar.',
   cancelled: 'Saliste de la sala.',
   replaced: 'Esta partida se abrió en otra pestaña. Sigue jugando allí.',
   seatTaken: 'Tu sitio en la sala ya no está disponible. Pídele a tu amigo un link nuevo.',
@@ -853,6 +855,7 @@ export class NetSession {
       name: this.me.name,
       trophies: this.me.trophies,
       ...eloFields(this.me),
+      long: true,
     });
   }
 
@@ -876,6 +879,13 @@ export class NetSession {
     if (msg.t !== 'hello') return;
     if (this.guest && this.guest.sid !== msg.sid) {
       this.turnAway(channel, 'full');
+      return;
+    }
+    if (this.timeControl?.pace === 'long' && msg.long !== true) {
+      // Versión antigua: no conoce este ritmo. Se le rechaza con 'version' (su aviso: «recarga») y la
+      // sala sigue esperando a alguien con el juego al día.
+      this.turnAway(channel, 'version');
+      this.events.emit('peerOutdated', { message: MESSAGES.peerOutdated });
       return;
     }
     this.forgetPending(channel);

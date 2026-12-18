@@ -180,6 +180,9 @@
   position: relative;
   z-index: 1;
 }
+.match-clock.is-hours {
+  font-size: var(--fs-lg);
+}
 .match-clock.is-frenzy.is-running .match-clock__value {
   animation: match-throb 0.9s ease-in-out infinite;
 }
@@ -378,6 +381,11 @@
 }
 .match-promo__btn:active {
   background: var(--bg-4);
+}
+.match-promo__classic {
+  display: block;
+  pointer-events: none;
+  user-select: none;
 }
 .match-promo__cancel {
   height: 44px;
@@ -803,6 +811,9 @@
   font-size: var(--fs-md);
   padding: 0 var(--sp-3);
 }
+.match-result__actions .match-result__analyze {
+  grid-column: 1 / -1;
+}
 .match-result__rematch {
   flex: 0 0 auto;
   margin: 0;
@@ -990,5 +1001,68 @@
 @media (prefers-reduced-motion: reduce) {
   .match-bubble {
     animation: match-fade var(--t-fast) linear both;
+  }
+}
+
+/* ── Tablero clásico y lista de jugadas ─────────────────────────────────── */
+.match-moves {
+  display: none;
+}
+.match-moves-strip {
+  flex: 0 0 auto;
+}
+/* El tablero clásico es un cuadrado: no necesita las bandas de decorado de la arena. */
+.match--classic .match-arena {
+  flex: 0 1 auto;
+  height: 100cqw;
+  max-height: 100cqw;
+}
+
+/* ── Escritorio: tablero grande a la izquierda y panel lateral ──────────── */
+@media (min-width: 960px) and (orientation: landscape) {
+  .app-shell.match {
+    --board: min(calc(100dvh - 2 * var(--sp-4)), calc(100vw - var(--side-w) - 3 * var(--sp-5)));
+    max-width: none;
+    display: grid;
+    grid-template-columns: var(--board) var(--side-w);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'arena opp'
+      'arena moves'
+      'arena me'
+      'arena actions';
+    justify-content: center;
+    align-content: center;
+    column-gap: var(--sp-5);
+    row-gap: var(--sp-2);
+    padding: var(--sp-4);
+    container-type: normal;
+  }
+  .app-shell.match .match-arena {
+    grid-area: arena;
+    width: var(--board);
+    height: var(--board);
+    max-height: none;
+  }
+  .app-shell.match .match-bar {
+    margin: 0;
+  }
+  .app-shell.match .match-bar--opp {
+    grid-area: opp;
+  }
+  .app-shell.match .match-bar--me {
+    grid-area: me;
+  }
+  .app-shell.match .match-moves {
+    grid-area: moves;
+    display: flex;
+  }
+  .app-shell.match .match-moves-strip {
+    display: none;
+  }
+  .app-shell.match .match-actions {
+    grid-area: actions;
+    margin: 0;
+    padding: 0;
   }
 }

@@ -6,6 +6,7 @@ import type { NetView } from '../../game/controller';
 import { EMOTE_NAMES } from '../../../meta';
 import type { BoardTheme } from '../../../shared/themes';
 import { EMOTE_IDS, type Color, type EmoteId, type PlayerInfo, type PromotionPiece } from '../../../shared/types';
+import { classicPieceSvg } from '../../../stage';
 import { Portrait } from './portrait';
 import { PIECE_NAMES_ES } from './pieces';
 
@@ -56,11 +57,25 @@ export function Intro(props: {
 
 const PROMO: PromotionPiece[] = ['q', 'r', 'b', 'n'];
 
+const classicUrls = new Map<string, string>();
+/** La pieza Staunton del tablero clásico como imagen (SVG en data URL, cacheado). */
+function classicPieceUrl(color: Color, piece: PromotionPiece): string {
+  const key = color + piece;
+  let url = classicUrls.get(key);
+  if (!url) {
+    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(classicPieceSvg(color, piece))}`;
+    classicUrls.set(key, url);
+  }
+  return url;
+}
+
 export function PromotionPicker(props: {
   rect: { x: number; y: number; width: number; height: number };
   arenaHeight: number;
   color: Color;
   theme: BoardTheme;
+  /** Tablero clásico: piezas Staunton planas en vez de los guerreros de la arena. */
+  classic?: boolean;
   onPick: (p: PromotionPiece | null) => void;
 }) {
   const cell = Math.max(48, Math.round(props.rect.width));
@@ -84,7 +99,18 @@ export function PromotionPicker(props: {
             aria-label={`Coronar ${PIECE_NAMES_ES[p]}`}
             onClick={() => props.onPick(p)}
           >
-            <Portrait piece={p} color={props.color} size={cell - 4} theme={props.theme} clip="ready" />
+            {props.classic ? (
+              <img
+                class="match-promo__classic"
+                src={classicPieceUrl(props.color, p)}
+                width={cell - 8}
+                height={cell - 8}
+                alt=""
+                draggable={false}
+              />
+            ) : (
+              <Portrait piece={p} color={props.color} size={cell - 4} theme={props.theme} clip="ready" />
+            )}
           </button>
         ))}
         <button type="button" class="match-promo__cancel" aria-label="Cancelar coronación" onClick={() => props.onPick(null)}>

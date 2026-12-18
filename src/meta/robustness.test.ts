@@ -211,6 +211,27 @@ describe('datos corruptos', () => {
     expect(profileProblems(storeWith(nested).store.get())).toEqual([]);
   });
 
+  it('un perfil anterior al estilo de tablero conserva sus ajustes y entra en modo arena', () => {
+    const rich = richProfile();
+    const old = JSON.parse(JSON.stringify(rich)) as RawProfile;
+    const oldSettings = old.settings as Record<string, unknown>;
+    delete oldSettings.boardStyle;
+    delete oldSettings.classicPalette;
+    const p = loadProfile(JSON.stringify(old), env());
+    expect(profileProblems(p)).toEqual([]);
+    expect(p.settings).toEqual({ ...rich.settings, boardStyle: 'arena', classicPalette: 'madera' });
+    expect(p.trophies).toBe(rich.trophies);
+    // Y uno que ya lo tenía en clásico lo mantiene; un valor basura vuelve al de por defecto.
+    oldSettings.boardStyle = 'classic';
+    oldSettings.classicPalette = 'pizarra';
+    expect(loadProfile(JSON.stringify(old), env()).settings.boardStyle).toBe('classic');
+    expect(loadProfile(JSON.stringify(old), env()).settings.classicPalette).toBe('pizarra');
+    oldSettings.boardStyle = 42;
+    oldSettings.classicPalette = 'neon';
+    expect(loadProfile(JSON.stringify(old), env()).settings.boardStyle).toBe('arena');
+    expect(loadProfile(JSON.stringify(old), env()).settings.classicPalette).toBe('madera');
+  });
+
   it('un objeto vacío es un perfil nuevo', () => {
     const p = loadProfile('{}', env());
     expect(profileProblems(p)).toEqual([]);
@@ -231,13 +252,13 @@ describe('datos corruptos', () => {
       equipped: { theme: 'solar' }, // desbloqueado por récord → se respeta
       settings: { sfxVolume: 0.3, musicVolume: 'alto', haptics: false, emotesMuted: 'no', reducedMotion: true, quality: 'ultra', extra: 1 },
       lastTimeControl: 'blitz',
-      lastBotLevel: 7,
+      lastBotLevel: 17,
       history: [
         { at: 1000, mode: 'online', opponentName: 'Bueno', outcome: 'win', reason: 'checkmate', trophiesDelta: 30, plies: 40, durationMs: 90_000, timeControl: 'turbo' },
         'basura',
         null,
         { at: 900, mode: 'online', opponentName: 'Sin resultado', reason: 'checkmate', timeControl: 'turbo' },
-        { at: 800, mode: 'bot', botLevel: 9, opponentName: '\u0000', outcome: 'loss', reason: 'timeout', trophiesDelta: 'x', plies: -4, durationMs: 1e15, timeControl: 'bala' },
+        { at: 800, mode: 'bot', botLevel: 19, opponentName: '\u0000', outcome: 'loss', reason: 'timeout', trophiesDelta: 'x', plies: -4, durationMs: 1e15, timeControl: 'bala' },
         { at: 'nunca', mode: 'bot', outcome: 'win', reason: 'checkmate', timeControl: 'bala' },
         { at: 700, mode: 'bot', outcome: 'win', reason: 'porque sí', timeControl: 'bala' },
         { at: 600, mode: 'bot', outcome: 'win', reason: 'checkmate', timeControl: 'eterno' },
@@ -324,13 +345,13 @@ describe('datos corruptos', () => {
 const KEY_POOL = [
   'version', 'id', 'name', 'createdAt', 'trophies', 'bestTrophies', 'stats', 'games', 'wins', 'losses', 'draws', 'streak',
   'bestStreak', 'onlineGames', 'botGames', 'mates', 'tactics', 'unlocked', 'themes', 'emotes', 'equipped', 'theme', 'settings',
-  'sfxVolume', 'musicVolume', 'haptics', 'emotesMuted', 'reducedMotion', 'quality', 'lastTimeControl', 'lastBotLevel', 'history',
+  'sfxVolume', 'musicVolume', 'haptics', 'emotesMuted', 'reducedMotion', 'quality', 'boardStyle', 'classicPalette', 'lastTimeControl', 'lastBotLevel', 'history',
   'tutorialSeen', 'at', 'mode', 'botLevel', 'opponentName', 'outcome', 'reason', 'trophiesDelta', 'plies', 'durationMs',
   'timeControl', 'jaque', 'mate', 'tenedor', '__proto__', 'constructor', 'toString', 'length', '', '0',
 ];
 const STRING_POOL = [
   '', ' ', 'neon', 'plasma', 'trono', 'risa', 'corona', 'jaque', 'mate', 'online', 'bot', 'win', 'loss', 'draw', 'checkmate',
-  'timeout', 'turbo', 'bala', 'blitz', 'high', 'low', 'Ana', 'p0123456789abcd', '\u0000', '‮', '👑', '__proto__', '1',
+  'timeout', 'turbo', 'bala', 'blitz', 'high', 'low', 'arena', 'classic', 'madera', 'pizarra', 'Ana', 'p0123456789abcd', '\u0000', '‮', '👑', '__proto__', '1',
   'true', 'null', 'NaN', 'x'.repeat(300), '\uD800',
 ];
 const NUMBER_POOL = [

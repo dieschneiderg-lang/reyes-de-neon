@@ -1,6 +1,6 @@
 # Reyes de Neón
 
-Ajedrez clásico por turnos, a ritmo relámpago (1–3 min), para móvil. Se juega online con amigos por link
+Ajedrez clásico por turnos, a ritmo relámpago (1–3 min) o a ritmos largos de entrenamiento (hasta 60+30), para móvil y escritorio. Se juega online con amigos por link
 (P2P, sin cuentas ni servidor propio) o contra un bot. Las piezas son personajes animados («guerreros
 ciber-neón») y el juego celebra con animaciones cada situación táctica (clavada, tenedor, rayos X…).
 Es una PWA estática alojada en GitHub Pages.
@@ -30,6 +30,7 @@ Es una PWA estática alojada en GitHub Pages.
 
 Dependencias entre módulos: todos pueden importar de `shared`. `core`, `engine`, `tactics`, `net`, `meta`,
 `audio` y `stage` NO se importan entre sí (salvo `tactics`→nada, `stage`→`shared`). Solo `ui` los conecta.
+Excepción: `src/analysis/` (análisis con Stockfish) importa de `engine` solo el canal UCI (`src/engine/uci.ts`: arranque del worker y parseo); las reglas (SAN/FEN) le llegan inyectadas.
 
 ## Reglas
 

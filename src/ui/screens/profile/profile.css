@@ -463,6 +463,21 @@
 }
 .profile-match__ago {
   color: var(--text-mute);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.profile-match__analyze {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(var(--cyan-rgb), 0.6);
+  color: var(--cyan);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.profile-match__analyze:active {
+  transform: scale(0.95);
 }
 .profile-match__delta {
   flex: 0 0 auto;
@@ -591,4 +606,17 @@
 }
 .profile-match__elo.is-down {
   color: var(--red);
+}
+
+@media (min-width: 960px) and (orientation: landscape) {
+  .profile__body {
+    display: block;
+    columns: 2;
+    column-gap: var(--sp-5);
+    padding: var(--sp-3) var(--sp-5) var(--sp-6);
+  }
+  .profile__body > * {
+    break-inside: avoid;
+    margin-bottom: var(--sp-5);
+  }
 }

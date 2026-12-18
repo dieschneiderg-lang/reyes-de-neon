@@ -7,14 +7,22 @@ import { PIECE_VALUE } from '../../shared/types';
 
 export type Outcome = 'win' | 'loss' | 'draw';
 
-/** Reloj visible: «m:ss»; por debajo de 10 s, segundos con décimas («9.4»). Nunca negativo. */
+/**
+ * Reloj visible: «m:ss»; desde una hora, «h:mm:ss» (60+30 pasa de 60 min con los incrementos); por
+ * debajo de 10 s, segundos con décimas («9.4»). Nunca negativo.
+ */
 export function formatClock(ms: number): string {
   const t = Number.isFinite(ms) && ms > 0 ? ms : 0;
   if (t < 10_000) return (Math.floor(t / 100) / 10).toFixed(1);
   const total = Math.floor(t / 1000);
-  const m = Math.floor(total / 60);
   const s = total % 60;
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
+  const ss = `${s < 10 ? '0' : ''}${s}`;
+  if (total >= 3600) {
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    return `${h}:${m < 10 ? '0' : ''}${m}:${ss}`;
+  }
+  return `${Math.floor(total / 60)}:${ss}`;
 }
 
 /** Resultado visto por `me`. */
@@ -79,4 +87,36 @@ export function groupCaptured(pieces: readonly PieceType[]): Array<[PieceType, n
   const counts = new Map<PieceType, number>();
   for (const p of pieces) counts.set(p, (counts.get(p) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => CAPTURE_ORDER[a[0]] - CAPTURE_ORDER[b[0]] || PIECE_VALUE[b[0]] - PIECE_VALUE[a[0]]);
+}
+
+/** Fila de la lista de jugadas: número de jugada y SAN de cada bando (falta el que no ha jugado). */
+export interface MoveRow {
+  no: number;
+  w?: string;
+  b?: string;
+}
+
+/** Número de jugada (el de la notación «12. e4 e5») de un registro, a partir de su FEN resultante. */
+function moveNumber(r: { color: Color; fenAfter: string }): number {
+  const full = Number(r.fenAfter.trim().split(/\s+/)[5]);
+  if (!Number.isInteger(full) || full < 1) return 0;
+  // El contador del FEN sube tras la jugada de las negras.
+  return r.color === 'w' ? full : Math.max(1, full - 1);
+}
+
+/**
+ * Agrupa las jugadas en filas «n. blancas negras». Si la lista empieza con negras (un ejercicio),
+ * la primera fila no tiene jugada de blancas. Sin FEN fiable, numera desde 1.
+ */
+export function moveRows(records: ReadonlyArray<{ color: Color; san: string; fenAfter: string }>): MoveRow[] {
+  const rows: MoveRow[] = [];
+  let fallback = 1;
+  for (const r of records) {
+    const no = moveNumber(r) || fallback;
+    const last = rows[rows.length - 1];
+    if (r.color === 'b' && last && last.no === no && last.w !== undefined && last.b === undefined) last.b = r.san;
+    else rows.push(r.color === 'w' ? { no, w: r.san } : { no, b: r.san });
+    fallback = r.color === 'b' ? no + 1 : no;
+  }
+  return rows;
 }

@@ -83,7 +83,7 @@ describe('PracticeStore', () => {
     expect(r1.rated).toBe(true);
     expect(r1.delta).toBeGreaterThan(0);
     const again = store.record({ gi: 42, puzzleRating: 1000, themes, win: false });
-    expect(again).toEqual({ rated: false, delta: 0, rating: r1.rating });
+    expect(again).toMatchObject({ rated: false, delta: 0, rating: r1.rating });
     const r2 = store.record({ gi: 43, puzzleRating: 1000, themes: ['fork'], win: false });
     expect(r2.delta).toBeLessThan(0);
     store.addTime(60_000);

@@ -152,7 +152,7 @@ describe('simulación: jugador online', () => {
 describe('simulación: solo contra el bot', () => {
   it('subiendo de nivel según se agotan los topes, la última liga queda a unos cientos de partidas', () => {
     // Un jugador que mejora: arrasa al nivel 1, gana con holgura al 2, sufre con el 3 y pierde más de lo que gana con el 4.
-    const winRate: Record<BotLevel, number> = { 1: 0.9, 2: 0.7, 3: 0.55, 4: 0.4, 5: 0.02 };
+    const winRate: Partial<Record<BotLevel, number>> = { 1: 0.9, 2: 0.7, 3: 0.55, 4: 0.4, 5: 0.02 };
     const levelUsed = new Map<BotLevel, number>();
     const runs = Array.from({ length: RUNS }, (_, run) =>
       climb(
@@ -160,7 +160,7 @@ describe('simulación: solo contra el bot', () => {
           // Juega contra el nivel más bajo que todavía da trofeos.
           const level = ([1, 2, 3, 4] as const).find((candidate) => store.get().trophies < BOT_TROPHY_CAPS[candidate]) ?? 4;
           levelUsed.set(level, (levelUsed.get(level) ?? 0) + 1);
-          const won = random() < winRate[level];
+          const won = random() < (winRate[level] ?? 0);
           store.applyMatch(matchInput({ mode: 'bot', botLevel: level, outcome: won ? 'win' : 'loss', reason: 'checkmate', opponent: { name: 'Bot', trophies: 0 } }));
         },
         9000 + run,

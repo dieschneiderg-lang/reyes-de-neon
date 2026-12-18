@@ -135,7 +135,9 @@ export function profileProblems(profile: Profile): string[] {
   check(typeof st.emotesMuted === 'boolean', 'settings.emotesMuted');
   check(typeof st.reducedMotion === 'boolean', 'settings.reducedMotion');
   check(st.quality === 'high' || st.quality === 'low', 'settings.quality');
-  check(Object.keys(st).length === 6, 'settings: claves de más');
+  check(st.boardStyle === 'arena' || st.boardStyle === 'classic', 'settings.boardStyle');
+  check(st.classicPalette === 'madera' || st.classicPalette === 'pizarra', 'settings.classicPalette');
+  check(Object.keys(st).length === 8, 'settings: claves de más');
 
   check(isTimeControlId(p.lastTimeControl), 'lastTimeControl');
   check(isBotLevel(p.lastBotLevel), 'lastBotLevel');

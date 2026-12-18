@@ -298,7 +298,16 @@ describe('nombre, ajustes y elecciones', () => {
   it('updateSettings aplica solo lo válido y acota los volúmenes a 0–1', () => {
     const store = newStore(null);
     store.updateSettings({ sfxVolume: 0.4, musicVolume: 0, haptics: false, emotesMuted: true, reducedMotion: true, quality: 'low' });
-    expect(store.get().settings).toEqual({ sfxVolume: 0.4, musicVolume: 0, haptics: false, emotesMuted: true, reducedMotion: true, quality: 'low' });
+    expect(store.get().settings).toEqual({
+      sfxVolume: 0.4,
+      musicVolume: 0,
+      haptics: false,
+      emotesMuted: true,
+      reducedMotion: true,
+      quality: 'low',
+      boardStyle: 'arena',
+      classicPalette: 'madera',
+    });
 
     store.updateSettings({ sfxVolume: 7, musicVolume: -3 });
     expect(store.get().settings.sfxVolume).toBe(1);
@@ -312,18 +321,32 @@ describe('nombre, ajustes y elecciones', () => {
       emotesMuted: 1,
       reducedMotion: null,
       quality: 'ultra',
+      boardStyle: 'plano',
+      classicPalette: 'neon',
       inventado: true,
     } as unknown as Partial<Profile['settings']>;
     store.updateSettings(junk);
     store.updateSettings(null as unknown as Partial<Profile['settings']>);
     store.updateSettings('x' as unknown as Partial<Profile['settings']>);
     expect(store.get()).toBe(before);
-    expect(Object.keys(store.get().settings)).toHaveLength(6);
+    expect(Object.keys(store.get().settings)).toHaveLength(8);
 
     // Un parche mixto aplica lo bueno e ignora lo malo.
     store.updateSettings({ quality: 'high', sfxVolume: Number.POSITIVE_INFINITY });
     expect(store.get().settings.quality).toBe('high');
     expect(store.get().settings.sfxVolume).toBe(1);
+  });
+
+  it('estilo de tablero: por defecto arena; se cambia, persiste y se ignora lo inválido', () => {
+    const storage = new MemoryStorage();
+    const store = newStore(storage);
+    expect(store.get().settings.boardStyle).toBe('arena');
+    expect(store.get().settings.classicPalette).toBe('madera');
+    store.updateSettings({ boardStyle: 'classic', classicPalette: 'pizarra' });
+    expect(newStore(storage).get().settings.boardStyle).toBe('classic');
+    expect(newStore(storage).get().settings.classicPalette).toBe('pizarra');
+    store.updateSettings({ boardStyle: 'ARENA' } as unknown as Partial<Profile['settings']>);
+    expect(store.get().settings.boardStyle).toBe('classic');
   });
 
   it('equipTheme solo deja equipar lo desbloqueado', () => {
@@ -874,5 +897,71 @@ describe('dos ventanas con el mismo almacenamiento', () => {
     store.applyMatch(matchInput());
     expect(store.get().stats.games).toBe(7);
     expect(JSON.parse(storage.data.get(KEY)!)).toEqual(store.get());
+  });
+});
+
+describe('historial con jugadas (para el análisis)', () => {
+  it('guarda jugadas, color y FEN inicial; sobrevive a guardar y recargar', () => {
+    const storage = new MemoryStorage();
+    const store = new ProfileStore({ storage });
+    const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+    store.applyMatch(matchInput({ moves: ['e2e4', 'e7e5', 'g1f3'], color: 'b', timeControl: 'torneo' }));
+    store.applyMatch(matchInput({ moves: ['e2e4'], color: 'w', startFen: fen }));
+    const [last, first] = store.get().history;
+    expect(first.moves).toBe('e2e4 e7e5 g1f3');
+    expect(first.color).toBe('b');
+    expect(first.startFen).toBeUndefined();
+    expect(first.timeControl).toBe('torneo');
+    expect(last.startFen).toBe(fen);
+    const reloaded = new ProfileStore({ storage });
+    expect(reloaded.get().history[1]).toEqual(first);
+    expect(profileProblems(reloaded.get())).toEqual([]);
+  });
+
+  it('jugadas mal formadas, sin color o demasiadas no se guardan (la partida sí)', () => {
+    const store = new ProfileStore({ storage: null });
+    store.applyMatch(matchInput({ moves: ['e2e4', 'zz'], color: 'w' }));
+    store.applyMatch(matchInput({ moves: ['e2e4'] }));
+    store.applyMatch(matchInput({ moves: Array.from({ length: 700 }, () => 'e2e4'), color: 'w' }));
+    store.applyMatch(matchInput({ moves: [], color: 'w' }));
+    for (const h of store.get().history) {
+      expect(h.moves).toBeUndefined();
+      expect(h.color).toBeUndefined();
+    }
+    expect(store.get().history).toHaveLength(4);
+  });
+
+  it('un historial antiguo (sin jugadas) o con basura se carga sin romper', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      DEFAULT_STORAGE_KEY,
+      JSON.stringify({
+        version: PROFILE_VERSION,
+        history: [
+          { at: 1000, mode: 'bot', botLevel: 7, opponentName: 'Centinela', outcome: 'loss', reason: 'resign', trophiesDelta: -5, plies: 3, durationMs: 1, timeControl: 'rapida15', moves: 'e2e4 e7e5 d1h5', color: 'w', startFen: 'basura' },
+          { at: 900, mode: 'online', opponentName: 'Viejo', outcome: 'win', reason: 'checkmate', trophiesDelta: 30, plies: 40, durationMs: 9, timeControl: 'turbo' },
+          { at: 800, mode: 'online', opponentName: 'Raro', outcome: 'win', reason: 'checkmate', trophiesDelta: 30, plies: 40, durationMs: 9, timeControl: 'turbo', moves: { a: 1 }, color: 'x' },
+        ],
+      }),
+    );
+    const h = new ProfileStore({ storage }).get().history;
+    expect(h).toHaveLength(3);
+    expect(h[0]).toMatchObject({ botLevel: 7, moves: 'e2e4 e7e5 d1h5', color: 'w' });
+    expect(h[0].startFen).toBeUndefined();
+    expect(h[1].moves).toBeUndefined();
+    expect(h[2].moves).toBeUndefined();
+  });
+
+  it('bots intermedios (6–10): Elo nominal, trofeos entre el Caballo y la Torre', () => {
+    const store = new ProfileStore({ storage: null });
+    const win = (level: 2 | 3 | 6 | 7 | 8 | 9 | 10): number =>
+      store.previewTrophies({ mode: 'bot', botLevel: level, opponent: { name: '', trophies: 0 } }).win;
+    expect(win(6)).toBeLessThanOrEqual(win(2));
+    expect(win(2)).toBeLessThanOrEqual(win(7));
+    for (const [a, b] of [[7, 8], [8, 9], [9, 10]] as const) expect(win(a)).toBeLessThanOrEqual(win(b));
+    expect(win(10)).toBeLessThan(win(3));
+    store.applyMatch(matchInput({ mode: 'bot', botLevel: 8, outcome: 'win' }));
+    expect(store.get().history[0].botLevel).toBe(8);
+    expect(store.get().lastBotLevel).toBeDefined();
   });
 });

@@ -128,3 +128,101 @@
 .elo-tag--compact .elo-tag__label {
   font-size: 0.62rem;
 }
+
+/* ── Lista de jugadas ───────────────────────────────────────────────────── */
+.movelist {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.movelist--panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  border: 1px solid var(--line);
+}
+.movelist--panel .movelist__row {
+  display: grid;
+  grid-template-columns: 3.2em 1fr 1fr;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+}
+.movelist--panel .movelist__row:nth-child(even) {
+  background: rgba(var(--violet-rgb), 0.07);
+}
+.movelist--strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 28px;
+  margin: 0 var(--sp-2);
+  padding: 0 var(--sp-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  border: 1px solid var(--line);
+}
+.movelist--strip::-webkit-scrollbar {
+  display: none;
+}
+.movelist--strip .movelist__row {
+  display: inline-flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.movelist__no {
+  color: var(--text-mute);
+}
+.movelist__san {
+  font-weight: 700;
+  color: var(--text);
+}
+.movelist__san.is-empty {
+  color: var(--text-mute);
+}
+.movelist__san.is-last {
+  color: var(--bg-void);
+  background: var(--cyan);
+  border-radius: 4px;
+  padding: 0 4px;
+  justify-self: start;
+}
+.movelist__empty {
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--text-mute);
+  font-size: var(--fs-xs);
+}
+
+/* ── Interruptor Arena / Clásico ────────────────────────────────────────── */
+.style-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  border: 2px solid var(--line-strong);
+}
+.style-toggle__opt {
+  padding: 5px var(--sp-3);
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+.style-toggle--compact .style-toggle__opt {
+  padding: 3px var(--sp-2);
+}
+.style-toggle__opt.is-on {
+  background: var(--cyan);
+  color: var(--bg-void);
+}

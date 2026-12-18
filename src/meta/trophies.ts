@@ -74,11 +74,15 @@ export function onlineDelta(myTrophies: number, opponentTrophies: number, outcom
 // ── Contra el bot ─────────────────────────────────────────────────────────────
 
 /** Premio por ganar a cada nivel: crece más que linealmente porque cada nivel cuesta bastante más. */
-export const BOT_WIN: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 6, 2: 10, 3: 16, 4: 24, 5: 40 });
+/*
+ * Los niveles 6–10 (Stockfish de 1400 a 2200) caen entre el Caballo (1500) y la Torre (2650): sus premios,
+ * castigos y topes salen de interpolar entre los niveles 2 y 3 según su Elo (el 6, algo por debajo del 2).
+ */
+export const BOT_WIN: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 6, 2: 10, 3: 16, 4: 24, 5: 40, 6: 9, 7: 11, 8: 12, 9: 13, 10: 14 });
 /** Castigo por perder: siempre menos de la mitad del premio, para que practicar contra el bot no asuste. */
-export const BOT_LOSS: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 3, 2: 5, 3: 8, 4: 10, 5: 12 });
+export const BOT_LOSS: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 3, 2: 5, 3: 8, 4: 10, 5: 12, 6: 5, 7: 5, 8: 6, 9: 6, 10: 7 });
 /** Tablas: nada contra el nivel 1 (hacerle tablas no tiene mérito) y un premio pequeño contra los demás. */
-export const BOT_DRAW: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 0, 2: 1, 3: 2, 4: 4, 5: 12 });
+export const BOT_DRAW: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 0, 2: 1, 3: 2, 4: 4, 5: 12, 6: 1, 7: 1, 8: 1, 9: 1, 10: 2 });
 
 /**
  * Antiabuso: cada nivel deja de dar trofeos al llegar a un tope, para que no se pueda subir
@@ -94,6 +98,11 @@ export const BOT_TROPHY_CAPS: Readonly<Record<BotLevel, number>> = Object.freeze
   3: 650,
   4: Number.POSITIVE_INFINITY,
   5: Number.POSITIVE_INFINITY,
+  6: 325,
+  7: 375,
+  8: 425,
+  9: 475,
+  10: 525,
 });
 
 /**

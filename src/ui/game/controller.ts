@@ -11,6 +11,7 @@
  */
 import { batch, signal, type Signal } from '@preact/signals';
 import { Match, Rules, type MatchSnapshot } from '../../core';
+import { fallbackLevelForElo } from '../../engine';
 import { BOT_ELO, BOT_RD, type MatchRewards, type ProfileStore } from '../../meta';
 import { NET_TIMING, type NetSession, type NetStatus, type StartInfo } from '../../net';
 import { Emitter } from '../../shared/emitter';
@@ -62,6 +63,8 @@ export interface BotRequest {
   clockMs: number;
   incMs: number;
   oppClockMs?: number;
+  /** Familia del ritmo: en 'long' el bot «se lo piensa» más (retardo humano de 1–4 s). */
+  pace?: 'flash' | 'long';
 }
 
 /** Estado de un bot que se carga aparte (Stockfish): cargando, listo o sustituido por el plan B. */
@@ -136,13 +139,43 @@ export const BOT_EMOTE_GAP_MS = 15_000;
 /** Mínimo entre dos emotes propios (evita el spam con el dedo). */
 const MY_EMOTE_GAP_MS = 1_200;
 /** Trofeos aproximados que se le atribuyen al bot de cada nivel (coherentes con sus topes). */
-const BOT_TROPHIES: Record<BotLevel, number> = { 1: 60, 2: 240, 3: 520, 4: 900, 5: 2400 };
+const BOT_TROPHIES: Record<BotLevel, number> = {
+  1: 60,
+  2: 240,
+  3: 520,
+  4: 900,
+  5: 2400,
+  // 6–10 (Stockfish 1400–2200): entre el Caballo y la Torre, según su Elo.
+  6: 220,
+  7: 265,
+  8: 310,
+  9: 360,
+  10: 410,
+};
 /** Si el bot sigue cargando pasado este rato, se avisa al jugador (con caché suele estar antes). */
 const BOT_LOADING_NOTICE_MS = 600;
 
 export const BOT_LOADING_TEXT = 'Despertando al Oráculo: Stockfish se descarga (~2 MB) la primera vez…';
 export const BOT_READY_TEXT = 'Stockfish listo. Suerte, la vas a necesitar.';
 export const BOT_FALLBACK_TEXT = 'Stockfish no pudo cargar: juega el Rey en su lugar.';
+
+/** Nivel del motor propio que juega si Stockfish no carga (5 → Rey; 6–10 → el más parecido por Elo). */
+export function botFallbackLevel(level: BotLevel): BotLevel | null {
+  if (level === 5) return 4;
+  return level >= 6 ? fallbackLevelForElo(BOT_ELO[level]) : null;
+}
+
+/** Avisos de carga de Stockfish según el nivel (el 5 conserva sus textos de siempre). */
+export function botStatusTexts(level: BotLevel): { loading: string; ready: string; fallback: string } {
+  if (level === 5) return { loading: BOT_LOADING_TEXT, ready: BOT_READY_TEXT, fallback: BOT_FALLBACK_TEXT };
+  const name = BOT_LEVELS[level].name;
+  const sub = botFallbackLevel(level);
+  return {
+    loading: `Despertando a ${name}: Stockfish se descarga (~2 MB) la primera vez…`,
+    ready: `Stockfish listo: ${name} juega a ${BOT_ELO[level]} de Elo.`,
+    fallback: `Stockfish no pudo cargar: juega ${sub ? `el ${BOT_LEVELS[sub].name}` : 'el bot propio'} en su lugar.`,
+  };
+}
 
 function abortLike(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
@@ -313,6 +346,19 @@ export class GameController {
     if (m.needsPromotion(move.from, move.to) && !move.promotion) return false;
     this.promotion.value = null;
     return this.playLocal(move.from, move.to, move.promotion);
+  }
+
+  /** Lo necesario para analizar la partida actual: jugadas, FEN inicial, tu color y los nombres. */
+  reviewData(): { moves: string[]; startFen?: string; myColor: Color; names: Record<Color, string> } {
+    const s = this.match?.snapshot() ?? this.snapshot.peek();
+    const me = this.myColor.peek();
+    const names = { [me]: this.me.peek().name, [opposite(me)]: this.opponent.peek().name } as Record<Color, string>;
+    return {
+      moves: s.history.map((r) => r.uci),
+      startFen: this.customFen ? this.startFen : undefined,
+      myColor: me,
+      names,
+    };
   }
 
   /** Jugadas legales del bando que mueve, en UCI. */
@@ -699,6 +745,7 @@ export class GameController {
       clockMs: Math.max(0, snap.clocks[botColor]),
       incMs: this.params.timeControl.incMs,
       oppClockMs: Math.max(0, snap.clocks[this.myColor.value]),
+      pace: this.params.timeControl.pace,
     };
     if (this.customFen) req.startFen = this.startFen;
     const stillValid = (): boolean => token === this.botToken && this.match === m && !this.destroyed;
@@ -719,16 +766,17 @@ export class GameController {
   private onBotStatus(status: BotLoadStatus): void {
     const previous = this.botStatus.peek();
     this.botStatus.value = status;
+    const texts = botStatusTexts(this.botLevel ?? 5);
     if (status === 'loading') {
       this.later(BOT_LOADING_NOTICE_MS, () => {
         if (this.botStatus.peek() !== 'loading') return;
         this.loadingNoticeShown = true;
-        this.notice(BOT_LOADING_TEXT, 'info');
+        this.notice(texts.loading, 'info');
       });
     } else if (status === 'ready') {
-      if (previous === 'loading' && this.loadingNoticeShown) this.later(0, () => this.notice(BOT_READY_TEXT, 'good'));
+      if (previous === 'loading' && this.loadingNoticeShown) this.later(0, () => this.notice(texts.ready, 'good'));
     } else if (previous !== 'fallback') {
-      this.later(0, () => this.notice(BOT_FALLBACK_TEXT, 'bad'));
+      this.later(0, () => this.notice(texts.fallback, 'bad'));
     }
   }
 
@@ -824,8 +872,13 @@ export class GameController {
         plies: snap.ply,
         durationMs: this.playStartedAt === null ? 0 : Math.max(0, this.now() - this.playStartedAt),
         timeControl: this.params.timeControl.id,
-        // Si Stockfish no cargó, el nivel 5 lo jugó el plan B (nivel 4): el Elo se calcula contra ese.
-        botEloLevel: this.botLevel === 5 && this.botStatus.value === 'fallback' ? 4 : undefined,
+        // Si Stockfish no cargó, el nivel 5–10 lo jugó el plan B (motor propio): el Elo se calcula contra ese.
+        botEloLevel:
+          this.botLevel !== null && this.botStatus.value === 'fallback' ? (botFallbackLevel(this.botLevel) ?? undefined) : undefined,
+        // Para poder analizarla luego desde el historial del perfil.
+        moves: snap.history.map((r) => r.uci),
+        color: this.myColor.value,
+        startFen: this.customFen ? this.startFen : undefined,
       });
     } catch (err) {
       console.error('[game] no se pudo guardar el resultado', err);

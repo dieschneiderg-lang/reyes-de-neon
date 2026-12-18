@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { Settings } from '../../../meta';
+import { CLASSIC_PALETTE_IDS, CLASSIC_PALETTES } from '../../../shared/themes';
 import { Button, Sheet, TopBar } from '../../components';
 import { audio, canInstall, haptic, needsIosInstallHint, promptInstall, settings, store, toast } from '../../services';
 import './settings.css';
@@ -97,6 +98,51 @@ export function SettingsScreen() {
           />
         </section>
 
+        <section class="set-group panel" data-testid="set-board">
+          <h2 class="set-group__title display">Tablero</h2>
+          <button
+            type="button"
+            class="set-row set-row--switch"
+            data-testid="set-board-style"
+            data-style={s.boardStyle}
+            aria-label={`Estilo de tablero: ${s.boardStyle === 'arena' ? 'Arena' : 'Clásico'}. Toca para cambiar.`}
+            onClick={() => toggle({ boardStyle: s.boardStyle === 'arena' ? 'classic' : 'arena' })}
+          >
+            <span class="set-row__text">
+              <span class="set-row__label">Estilo</span>
+              <span class="set-row__hint">
+                {s.boardStyle === 'arena'
+                  ? 'Arena: guerreros animados y una fiesta en cada táctica'
+                  : 'Clásico: tablero plano y piezas de torneo, sin animaciones. Para entrenar en serio'}
+              </span>
+            </span>
+            <span class="set-seg" aria-hidden="true">
+              <span class={`set-seg__opt${s.boardStyle === 'arena' ? ' is-on' : ''}`}>Arena</span>
+              <span class={`set-seg__opt${s.boardStyle === 'classic' ? ' is-on' : ''}`}>Clásico</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="set-row set-row--switch"
+            data-testid="set-classic-palette"
+            data-palette={s.classicPalette}
+            aria-label={`Colores del tablero clásico: ${CLASSIC_PALETTES[s.classicPalette].name}. Toca para cambiar.`}
+            onClick={() => toggle({ classicPalette: s.classicPalette === 'madera' ? 'pizarra' : 'madera' })}
+          >
+            <span class="set-row__text">
+              <span class="set-row__label">Colores del clásico</span>
+              <span class="set-row__hint">Madera (marrón y crema) o Pizarra (azul y gris)</span>
+            </span>
+            <span class="set-seg" aria-hidden="true">
+              {CLASSIC_PALETTE_IDS.map((id) => (
+                <span key={id} class={`set-seg__opt${s.classicPalette === id ? ' is-on' : ''}`}>
+                  {CLASSIC_PALETTES[id].name}
+                </span>
+              ))}
+            </span>
+          </button>
+        </section>
+
         <section class="set-group panel">
           <h2 class="set-group__title display">Partida</h2>
           <Switch testId="set-emotes" label="Silenciar emotes del rival" hint="Sin caritas ni burlas mientras juegas" on={s.emotesMuted} onToggle={() => toggle({ emotesMuted: !s.emotesMuted })} />
@@ -157,6 +203,14 @@ export function SettingsScreen() {
             .
           </p>
           <p class="set-text">
+            Las piezas del tablero clásico son el juego <b>cburnett</b> de Colin M.L. Burnett, bajo licencia GPLv2 o posterior, tal como las
+            distribuye{' '}
+            <a class="set-link" href="https://github.com/lichess-org/lila" target="_blank" rel="noopener noreferrer">
+              Lichess
+            </a>
+            .
+          </p>
+          <p class="set-text">
             Reyes de Neón también es GPL-3.0: tienes todo su código en{' '}
             <a class="set-link" href="https://github.com/dieschneiderg-lang/reyes-de-neon" target="_blank" rel="noopener noreferrer">
               github.com/dieschneiderg-lang/reyes-de-neon
@@ -175,7 +229,7 @@ export function SettingsScreen() {
 
         <footer class="set-foot">
           <span class="set-foot__name display neon-text-cyan">Reyes de Neón</span>
-          <p>Ajedrez relámpago con guerreros de neón: juega con tus amigos por enlace o contra el bot.</p>
+          <p>Ajedrez relámpago con guerreros de neón (y ritmos largos para entrenar en serio): juega con tus amigos por enlace o contra el bot, y analiza tus partidas con Stockfish.</p>
           <p>Sin cuentas ni registros. Todo lo que guardas, tu progreso y tus ajustes, vive solo en tu teléfono.</p>
         </footer>
       </div>

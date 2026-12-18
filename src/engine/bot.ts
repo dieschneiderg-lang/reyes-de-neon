@@ -247,6 +247,7 @@ export class BotEngine {
         pending.req.oppClockMs,
         hints,
         hash01(pending.seed, SALT_DELAY, pending.req.moves.length),
+        pending.req.pace === 'long' ? 'long' : 'flash',
       );
       wait = target - (performance.now() - pending.startedAt);
     }

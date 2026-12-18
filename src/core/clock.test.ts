@@ -267,3 +267,40 @@ describe('Clock', () => {
     expect(clock.running).toBeNull();
   });
 });
+
+describe('Clock: ritmos largos', () => {
+  it('existen 10+0, 15+10, 30+0 y 60+30, marcados como largos', () => {
+    const tcs = Object.values(TIME_CONTROLS).filter((tc) => tc.pace === 'long');
+    expect(tcs.map((tc) => [tc.baseMs / 60_000, tc.incMs / 1000])).toEqual([
+      [10, 0],
+      [15, 10],
+      [30, 0],
+      [60, 30],
+    ]);
+    for (const tc of Object.values(TIME_CONTROLS)) expect(tc.pace === 'long').toBe(tc.baseMs >= 600_000);
+  });
+
+  it('60+30: el incremento se suma en cada jugada y el reloj puede pasar de la base', () => {
+    const time = fakeTime();
+    const clock = new Clock(TIME_CONTROLS.torneo, time.now);
+    clock.start('w');
+    for (let i = 0; i < 40; i++) {
+      time.advance(10_000); // blancas piensan 10 s y ganan 30
+      clock.press('w');
+      time.advance(90_000); // negras piensan 90 s y ganan 30
+      clock.press('b');
+    }
+    expect(clock.remaining('w')).toBe(3_600_000 + 40 * 20_000);
+    expect(clock.remaining('b')).toBe(3_600_000 - 40 * 60_000);
+  });
+
+  it('15+10: sin tiempo no hay incremento (la bandera no se levanta)', () => {
+    const time = fakeTime();
+    const clock = new Clock(TIME_CONTROLS.rapida15, time.now);
+    clock.start('w');
+    time.advance(900_001);
+    expect(clock.isFlagged('w')).toBe(true);
+    clock.press('w');
+    expect(clock.remaining('w')).toBe(0);
+  });
+});

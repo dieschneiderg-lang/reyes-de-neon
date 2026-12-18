@@ -10,6 +10,8 @@ import {
   BOT_INTRO_MS,
   BOT_LOADING_TEXT,
   BOT_READY_TEXT,
+  botFallbackLevel,
+  botStatusTexts,
   GameController,
   REMOTE_FLAG_GRACE_MS,
   type BotLoadStatus,
@@ -386,6 +388,55 @@ async function onlinePair(): Promise<{ host: Side; guest: Side; net: MemoryNetwo
 function byColor(a: Side, b: Side, color: Color): Side {
   return a.ctl.myColor.value === color ? a : b;
 }
+
+describe('GameController: bots intermedios y ritmos largos', () => {
+  it('ritmo largo: la petición al bot lleva pace long; el plan B del nivel 7 cuenta como el Caballo', async () => {
+    const reqs: BotRequest[] = [];
+    let listener: ((s: BotLoadStatus) => void) | null = null;
+    const bot: BotPort = {
+      think: (req) => {
+        reqs.push(req);
+        return new Promise(() => undefined);
+      },
+      cancel() {},
+      dispose() {},
+      onStatus(l) {
+        listener = l;
+        l('loading');
+        return () => (listener = null);
+      },
+    };
+    const store = memoryStore();
+    const notices: string[] = [];
+    const ctl = new GameController({
+      setup: { mode: 'bot', level: 7, timeControl: 'rapida15', color: 'b' },
+      stage: new FakeStage(),
+      audio: new RecordingAudio(),
+      store,
+      createBot: () => bot,
+    });
+    ctl.events.on('notice', ({ text }) => notices.push(text));
+    expect(ctl.opponent.value.name).toBe('Centinela');
+    expect(ctl.opponent.value.rating).toBe(1600);
+    (listener as ((s: BotLoadStatus) => void) | null)?.('fallback');
+    await advance(3000);
+    expect(reqs[0]?.pace).toBe('long');
+    expect(reqs[0]?.level).toBe(7);
+    expect(notices.some((t) => /no pudo cargar: juega el Caballo/.test(t))).toBe(true);
+    ctl.resign();
+    await advance(10);
+    const h = store.get().history[0];
+    expect(h.botLevel).toBe(7);
+    expect(h.timeControl).toBe('rapida15');
+    expect(h.color).toBeUndefined(); // el color solo se guarda junto a las jugadas
+    // El bot no llegó a mover: sin jugadas no hay nada que guardar para el análisis.
+    expect(h.moves).toBeUndefined();
+    expect(botStatusTexts(7).ready).toMatch(/1600/);
+    expect(botFallbackLevel(10)).toBe(3);
+    expect(botFallbackLevel(3)).toBeNull();
+    ctl.destroy();
+  });
+});
 
 describe('GameController online', () => {
   it('juegan los dos hasta el mate y cada uno apunta su resultado', async () => {

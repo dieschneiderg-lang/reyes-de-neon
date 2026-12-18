@@ -73,6 +73,8 @@ export function ResultPanel(props: {
   reducedMotion: boolean;
   onRematch: () => void;
   onHome: () => void;
+  /** Abre el análisis con Stockfish (sin él, no sale el botón: p. ej. partida sin jugadas). */
+  onAnalyze?: () => void;
 }) {
   const r = props.rewards;
   const before = r?.trophiesBefore ?? 0;
@@ -214,6 +216,11 @@ export function ResultPanel(props: {
           <Button variant="ghost" block testId="result-home" onClick={props.onHome}>
             Inicio
           </Button>
+          {props.onAnalyze ? (
+            <Button variant="violet" block testId="result-analyze" class="match-result__analyze" onClick={props.onAnalyze}>
+              Analizar partida
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

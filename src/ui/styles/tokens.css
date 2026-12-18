@@ -110,6 +110,9 @@
 
   /* Ancho máximo del «teléfono» cuando se abre en pantalla grande */
   --app-max-w: 520px;
+  /* Pantallas anchas (escritorio): contenedor de las pantallas de menú y panel lateral de la partida */
+  --app-wide-w: 1120px;
+  --side-w: 360px;
 
   color-scheme: dark;
 }

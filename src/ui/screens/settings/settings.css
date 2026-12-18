@@ -222,3 +222,16 @@
 .set-foot__name {
   font-size: var(--fs-lg);
 }
+
+@media (min-width: 960px) and (orientation: landscape) {
+  .settings__body {
+    display: block;
+    columns: 2;
+    column-gap: var(--sp-5);
+    padding: var(--sp-3) var(--sp-5) var(--sp-6);
+  }
+  .settings__body > * {
+    break-inside: avoid;
+    margin-bottom: var(--sp-4);
+  }
+}

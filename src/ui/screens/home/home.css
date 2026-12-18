@@ -162,16 +162,43 @@
 }
 
 .home-tc {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-2);
-  padding: var(--sp-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1);
   border-radius: var(--r-md);
   background: var(--bg-1);
   border: 1px solid var(--line);
 }
+.home-tc__group {
+  padding: 2px var(--sp-2) 0;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+.home-tc__group--long {
+  color: var(--gold);
+}
+.home-tc__row {
+  display: grid;
+  gap: var(--sp-1);
+}
+.home-tc__row--flash {
+  grid-template-columns: repeat(3, 1fr);
+}
+.home-tc__row--long {
+  grid-template-columns: repeat(4, 1fr);
+}
+.home-tc__row--long .home-tc__opt {
+  min-height: 46px;
+}
+.home-tc__row--long .home-tc__name {
+  font-size: var(--fs-sm);
+}
 .home-tc__opt {
-  min-height: 52px;
+  min-height: 50px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -281,18 +308,31 @@
   --tone-rgb: var(--gold-rgb);
 }
 
+.home-tone--orange {
+  --tone: var(--orange);
+  --tone-rgb: var(--orange-rgb);
+}
+
+/* Diez rivales: lista compacta con su propio scroll, para que color y «¡A jugar!» sigan a la vista. */
 .home-bot__levels {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: 6px;
+  max-height: min(52dvh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(-1 * var(--sp-1));
+  padding: 2px var(--sp-1);
+  scrollbar-width: thin;
 }
 .home-bot__level {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 36px 1fr auto;
   align-items: center;
-  gap: var(--sp-3);
-  min-height: 64px;
-  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
+  flex: 0 0 auto;
+  min-height: 54px;
+  padding: 6px var(--sp-3);
   border-radius: var(--r-md);
   background: var(--bg-1);
   border: 1.5px solid var(--line);
@@ -310,8 +350,8 @@
     0 0 18px rgba(var(--tone-rgb), 0.35);
 }
 .home-bot__glyph {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: var(--r-sm);
@@ -326,14 +366,29 @@
   min-width: 0;
 }
 .home-bot__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
   font-size: var(--fs-md);
   color: var(--tone);
 }
 .home-bot__elo {
-  margin-left: var(--sp-2);
-  vertical-align: 2px;
   text-transform: none;
   letter-spacing: 0;
+}
+.home-bot__sf {
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-mute);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 .home-bot__lvl {
   font-family: var(--font-body);
@@ -343,7 +398,10 @@
   letter-spacing: 0;
 }
 .home-bot__blurb {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.home-bot__level.is-selected .home-bot__blurb {
   color: var(--text);
 }
 .home-bot__quip {
@@ -437,8 +495,9 @@
   .home-play__row .btn {
     min-height: 54px;
   }
-  .home-tc__opt {
-    min-height: 46px;
+  .home-tc__opt,
+  .home-tc__row--long .home-tc__opt {
+    min-height: 42px;
   }
   .home-nav__item {
     min-height: 46px;
@@ -463,4 +522,41 @@
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
   background: rgba(0, 0, 0, 0.22);
+}
+
+/* ── Escritorio: héroe a la izquierda, juego a la derecha ───────────────── */
+@media (min-width: 960px) and (orientation: landscape) {
+  .home__scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    grid-template-areas:
+      'head card'
+      'head play';
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: var(--sp-7);
+    row-gap: var(--sp-4);
+    padding: var(--sp-5) var(--sp-6);
+  }
+  .home-head {
+    grid-area: head;
+    justify-content: center;
+    gap: var(--sp-5);
+  }
+  .home-logo {
+    font-size: var(--fs-3xl);
+  }
+  .home-player {
+    grid-area: card;
+  }
+  .home-play {
+    grid-area: play;
+  }
+  .home-nav {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto var(--sp-3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+  }
 }

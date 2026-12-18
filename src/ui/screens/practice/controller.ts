@@ -68,6 +68,8 @@ export class PracticeController {
   readonly hint = signal<{ from: Square; to?: Square } | null>(null);
   readonly promotion = signal<{ from: Square; to: Square } | null>(null);
   readonly result = signal<PracticeResultView | null>(null);
+  /** Jugadas del ejercicio en curso (para la lista de jugadas). */
+  readonly moves = signal<MoveRecord[]>([]);
   /** Ejercicios empezados en esta visita. */
   readonly served = signal(0);
   /** Se repiten ejercicios porque ya no quedan nuevos (del tema). */
@@ -109,6 +111,7 @@ export class PracticeController {
     this.hint.value = null;
     this.promotion.value = null;
     this.result.value = null;
+    this.moves.value = [];
     const { store, bank, stage } = this.opts;
     stage.setInteraction(NO_INTERACTION);
     const target = targetRating(store.get().rating, store.get().difficulty);
@@ -327,6 +330,7 @@ export class PracticeController {
     const mine = p.record.color === this.myColor.value;
     const tactics = mine ? detectTactics({ fenBefore: p.fenBefore, move: p.record, history: p.history, result: p.result }) : [];
     const { stage } = this.opts;
+    this.moves.value = [...this.moves.value, p.record];
     void stage.playMove(p.record, tactics).catch(() => undefined);
     stage.setHighlights({ lastMove: { from: p.record.from, to: p.record.to }, check: p.record.isCheck ? this.kingSquare(p.record) : null });
   }

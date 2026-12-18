@@ -238,3 +238,49 @@ describe('BotEngine con Worker simulado', () => {
     bot.dispose();
   });
 });
+
+describe('gestión de tiempo en ritmos largos', () => {
+  it('relámpago igual que siempre; en largos, los niveles fuertes piensan 3–8 s y los calibrados no cambian', async () => {
+    const { thinkCapMs, LONG_THINK_CAP_MS } = await import('./timeman');
+    for (const level of [1, 2, 3, 4, 5] as const) {
+      expect(thinkCapMs(level, 180_000)).toBe(THINK_CAP_MS[level]);
+      expect(planTime(level, 180_000, 2000)).toEqual(planTime(level, 180_000, 2000));
+    }
+    for (const level of [1, 2, 3] as const) expect(planTime(level, 3_600_000, 30_000).hardMs).toBe(THINK_CAP_MS[level]);
+    // 10+0 al empezar: entre 3 y 8 s; 15+10, 30+0 y 60+30: el tope largo.
+    expect(planTime(4, 600_000, 0).hardMs).toBeGreaterThan(3000);
+    expect(planTime(5, 600_000, 0).hardMs).toBeLessThanOrEqual(8000);
+    expect(planTime(4, 900_000, 10_000).hardMs).toBe(LONG_THINK_CAP_MS[4]);
+    expect(planTime(5, 1_800_000, 0).hardMs).toBe(LONG_THINK_CAP_MS[5]);
+    expect(planTime(5, 3_600_000, 30_000).hardMs).toBe(LONG_THINK_CAP_MS[5]);
+    // Regla de oro: la respuesta nunca pasa de clock/30 + 0,6·inc.
+    for (let clock = 1000; clock <= 3_600_000; clock *= 1.7) {
+      for (const inc of [0, 10_000, 30_000]) {
+        const p = planTime(5, clock, inc);
+        expect(p.hardMs).toBeLessThanOrEqual(clock / 30 + 0.6 * inc + 1e-9);
+      }
+    }
+    // Simulación de 10+0 a 60 jugadas con el bot gastando su tope: no se queda sin reloj.
+    let clock = 600_000;
+    for (let i = 0; i < 60; i++) clock -= planTime(5, clock, 0).hardMs;
+    expect(clock).toBeGreaterThan(200_000);
+  });
+});
+
+describe('retardo humano en ritmos largos', () => {
+  it('1–4 s (antes de los ajustes) solo con pace long; relámpago no cambia', () => {
+    const hints = { legalCount: 30, isRecapture: false, complexity: 0.5 };
+    for (const level of [1, 2, 3] as const) {
+      const plan = planTime(level, 1_800_000, 0);
+      for (let i = 0; i < 20; i++) {
+        const r = i / 20;
+        const long = humanDelayMs(plan, 1_800_000, undefined, hints, r, 'long');
+        expect(long).toBeGreaterThanOrEqual(1000 * 0.85);
+        expect(long).toBeLessThanOrEqual(4000 * 1.3);
+        expect(humanDelayMs(plan, 1_800_000, undefined, hints, r)).toBeLessThan(1200);
+      }
+    }
+    // Con el reloj bajo, aunque sea ritmo largo, el bot se da prisa igual.
+    expect(humanDelayMs(planTime(2, 4000, 0), 4000, undefined, hints, 0.5, 'long')).toBe(0);
+  });
+});

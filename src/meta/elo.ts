@@ -67,7 +67,23 @@ export const NET_MIN_RD = 30;
  */
 export const BOT_RD = 50;
 
-export const BOT_ELO: Readonly<Record<BotLevel, number>> = Object.freeze({ 1: 750, 2: 1500, 3: 2650, 4: 2800, 5: 3000 });
+/**
+ * Niveles 6–10 (Stockfish con `UCI_Elo`): su Elo nominal es el que se le pide a Stockfish. Esa escala
+ * está anclada a partidas de motores (CCRL 40/4), no a personas; para un jugador de club se parece más
+ * a la FIDE que a la de Lichess, pero es orientativa. Mismo RD fijo que el resto.
+ */
+export const BOT_ELO: Readonly<Record<BotLevel, number>> = Object.freeze({
+  1: 750,
+  2: 1500,
+  3: 2650,
+  4: 2800,
+  5: 3000,
+  6: 1400,
+  7: 1600,
+  8: 1800,
+  9: 2000,
+  10: 2200,
+});
 
 const MAX_COUNT = 1_000_000;
 const MAX_TIMESTAMP = 8_640_000_000_000_000;

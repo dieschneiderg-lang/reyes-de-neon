@@ -3,12 +3,12 @@
  * que haya guardado en el teléfono (que puede venir de una versión antigua, estar a medias o
  * directamente roto). Todo son funciones puras: aquí no se toca ningún almacenamiento.
  */
-import { DEFAULT_BOARD_THEME } from '../shared/themes';
-import type { BoardThemeId } from '../shared/themes';
+import { CLASSIC_PALETTE_IDS, DEFAULT_BOARD_THEME, DEFAULT_CLASSIC_PALETTE } from '../shared/themes';
+import type { BoardThemeId, ClassicPaletteId } from '../shared/themes';
 import { TACTIC_IDS } from '../shared/tactics';
 import type { TacticId } from '../shared/tactics';
-import { DEFAULT_TIME_CONTROL, TIME_CONTROLS } from '../shared/types';
-import type { BotLevel, EmoteId, EndReason, TimeControlId } from '../shared/types';
+import { DEFAULT_TIME_CONTROL, START_FEN, TIME_CONTROLS } from '../shared/types';
+import type { BotLevel, Color, EmoteId, EndReason, TimeControlId } from '../shared/types';
 import { normalizeElo } from './elo';
 import type { EloState } from './elo';
 import { randomDefaultName, sanitizeName } from './names';
@@ -27,7 +27,17 @@ export interface Settings {
   emotesMuted: boolean;
   reducedMotion: boolean;
   quality: 'high' | 'low';
+  /**
+   * Cómo se dibuja el tablero: 'arena' (los guerreros animados, por defecto) o 'classic' (2D plano
+   * con piezas Staunton, sin coreografías: para entrenar en serio). Los perfiles antiguos no lo
+   * tienen y se quedan en 'arena'.
+   */
+  boardStyle: BoardStyle;
+  /** Colores del tablero clásico. */
+  classicPalette: ClassicPaletteId;
 }
+
+export type BoardStyle = 'arena' | 'classic';
 
 export interface MatchSummary {
   /** Momento en que terminó (ms desde la época). */
@@ -45,6 +55,14 @@ export interface MatchSummary {
   ratingBefore?: number;
   ratingAfter?: number;
   ratingDelta?: number;
+  /**
+   * Para el análisis de la partida: jugadas en UCI separadas por espacios («e2e4 e7e5 g1f3»), el color
+   * con el que jugaste y el FEN inicial (solo si no es la posición de salida). Las partidas guardadas por
+   * versiones antiguas no las tienen (y no se pueden analizar).
+   */
+  moves?: string;
+  color?: Color;
+  startFen?: string;
 }
 
 export interface Profile {
@@ -97,6 +115,8 @@ export interface ProfileEnv {
 export const PROFILE_VERSION = 1;
 
 export const HISTORY_LIMIT = 30;
+/** Tope de medias jugadas que se guardan por partida para el análisis (una partida normal tiene < 200). */
+export const SAVED_MOVES_LIMIT = 600;
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   sfxVolume: 0.8,
@@ -105,6 +125,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   emotesMuted: false,
   reducedMotion: false,
   quality: 'high',
+  boardStyle: 'arena',
+  classicPalette: DEFAULT_CLASSIC_PALETTE,
 });
 
 /** El nivel 1 «regala piezas»: es el rival adecuado para la primera partida de alguien nuevo. */
@@ -142,7 +164,7 @@ export function isTimeControlId(value: unknown): value is TimeControlId {
 }
 
 export function isBotLevel(value: unknown): value is BotLevel {
-  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10;
 }
 
 export function isOutcome(value: unknown): value is Outcome {
@@ -213,6 +235,8 @@ export function mergeSettings(base: Settings, patch: unknown): Settings {
     emotesMuted: flag(patch.emotesMuted, base.emotesMuted),
     reducedMotion: flag(patch.reducedMotion, base.reducedMotion),
     quality: patch.quality === 'high' || patch.quality === 'low' ? patch.quality : base.quality,
+    boardStyle: patch.boardStyle === 'arena' || patch.boardStyle === 'classic' ? patch.boardStyle : base.boardStyle,
+    classicPalette: isClassicPaletteId(patch.classicPalette) ? patch.classicPalette : base.classicPalette,
   };
   const unchanged =
     next.sfxVolume === base.sfxVolume &&
@@ -220,8 +244,14 @@ export function mergeSettings(base: Settings, patch: unknown): Settings {
     next.haptics === base.haptics &&
     next.emotesMuted === base.emotesMuted &&
     next.reducedMotion === base.reducedMotion &&
-    next.quality === base.quality;
+    next.quality === base.quality &&
+    next.boardStyle === base.boardStyle &&
+    next.classicPalette === base.classicPalette;
   return unchanged ? base : next;
+}
+
+function isClassicPaletteId(value: unknown): value is ClassicPaletteId {
+  return typeof value === 'string' && (CLASSIC_PALETTE_IDS as readonly string[]).includes(value);
 }
 
 /** Construye un resumen de partida con las claves siempre en el mismo orden (JSON estable). */
@@ -238,7 +268,45 @@ export function makeSummary(fields: MatchSummary): MatchSummary {
     summary.ratingAfter = Math.round(ratingAfter);
     summary.ratingDelta = summary.ratingAfter - summary.ratingBefore;
   }
+  // Las jugadas van con su color (sin él no se sabe desde qué lado mirar la partida).
+  const moves = sanitizeSavedMoves(fields.moves);
+  if (moves !== undefined && (fields.color === 'w' || fields.color === 'b')) {
+    summary.moves = moves;
+    summary.color = fields.color;
+    const startFen = sanitizeStartFen(fields.startFen);
+    if (startFen !== undefined) summary.startFen = startFen;
+  }
   return summary;
+}
+
+const UCI_TOKEN = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const FEN_SHAPE = /^[pnbrqkPNBRQK1-8]+(?:\/[pnbrqkPNBRQK1-8]+){7} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36]) \d{1,3} \d{1,4}$/;
+
+/**
+ * Jugadas guardadas: texto o lista de UCI. Todas deben tener forma UCI (la legalidad la comprueba quien
+ * las reproduce) y no pasar de SAVED_MOVES_LIMIT. Si algo no encaja, no se guardan (undefined).
+ */
+export function sanitizeSavedMoves(value: unknown): string | undefined {
+  let list: unknown[];
+  if (typeof value === 'string') {
+    if (value.length > SAVED_MOVES_LIMIT * 6) return undefined;
+    list = value.trim() === '' ? [] : value.trim().split(/\s+/);
+  } else if (Array.isArray(value)) {
+    list = value;
+  } else {
+    return undefined;
+  }
+  if (list.length === 0 || list.length > SAVED_MOVES_LIMIT) return undefined;
+  for (const m of list) if (typeof m !== 'string' || !UCI_TOKEN.test(m)) return undefined;
+  return list.join(' ');
+}
+
+/** FEN inicial guardado: con forma de FEN y distinto de la posición de salida; si no, undefined. */
+export function sanitizeStartFen(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 100) return undefined;
+  const fen = value.trim();
+  if (!FEN_SHAPE.test(fen) || fen === START_FEN) return undefined;
+  return fen;
 }
 
 function isRatingValue(value: unknown): value is number {
@@ -267,6 +335,9 @@ function normalizeSummary(value: unknown): MatchSummary | null {
     timeControl: value.timeControl,
     ratingBefore: isRatingValue(value.ratingBefore) ? value.ratingBefore : undefined,
     ratingAfter: isRatingValue(value.ratingAfter) ? value.ratingAfter : undefined,
+    moves: typeof value.moves === 'string' ? value.moves : undefined,
+    color: value.color === 'w' || value.color === 'b' ? value.color : undefined,
+    startFen: typeof value.startFen === 'string' ? value.startFen : undefined,
   });
 }
 

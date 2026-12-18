@@ -144,3 +144,4 @@ export function Button(props: {
     </button>
   );
 }
+export { BoardStyleToggle, MoveList } from './board-ui';

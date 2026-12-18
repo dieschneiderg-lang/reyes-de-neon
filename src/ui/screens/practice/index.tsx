@@ -11,9 +11,9 @@ import {
   type Difficulty,
   type PuzzleThemeInfo,
 } from '../../../practice';
-import { Button, TopBar } from '../../components';
+import { BoardStyleToggle, Button, TopBar } from '../../components';
 import { go } from '../../nav';
-import { audio, haptic } from '../../services';
+import { audio, boardStyle, haptic } from '../../services';
 import { ClockIcon, FlameIcon, ShuffleIcon } from './icons';
 import { fmtInt, indexError, loadIndex, practice, practiceStore, puzzleIndex } from './state';
 import './practice.css';
@@ -91,6 +91,7 @@ export function PracticeScreen() {
     <div class="app-shell practice" data-testid="practice-root">
       <TopBar title="Práctica" tone="cyan" />
       <div class="practice__body">
+        <div class="practice__main">
         <section class="practice-hero panel">
           <div class="practice-hero__rating">
             <span class="practice-hero__label">Tu rating de práctica</span>
@@ -175,6 +176,13 @@ export function PracticeScreen() {
           </p>
         ) : null}
 
+        <div class="practice__style">
+          <span class="practice__style-label">Tablero</span>
+          <BoardStyleToggle style={boardStyle.value} />
+        </div>
+        </div>
+
+        <div class="practice__topics">
         <h2 class="practice__heading display">Elige un tema</h2>
         {themesByGroup().map((g) => (
           <section key={g.id} class="practice-group" style={{ '--cat': GROUP_COLOR[g.id] }} aria-label={g.name}>
@@ -187,6 +195,7 @@ export function PracticeScreen() {
           </section>
         ))}
         <p class="practice__credit">Ejercicios de la base abierta de Lichess (dominio público).</p>
+        </div>
       </div>
     </div>
   );

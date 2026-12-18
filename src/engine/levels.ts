@@ -74,6 +74,13 @@ export const LEVELS: Record<BotLevel, LevelConfig> = {
   // El nivel 5 lo juega Stockfish (ver stockfish.ts). Si no carga, el motor propio lo sustituye
   // con la configuración del Rey: esta entrada solo existe como plan B.
   5: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  // 6–10: Stockfish con Elo limitado. Su plan B no usa estas entradas (juega el nivel 2 o 3 según el
+  // Elo, ver `fallbackLevelForElo`); existen solo para que cualquier petición tenga configuración.
+  6: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  7: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  8: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  9: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
+  10: { human: null, maxNodes: Infinity, openingBiasCp: 14, baseBiasCp: 0, bookPlies: 10, bookChance: 1 },
 };
 
 /** Amplitud del sesgo de variedad para un nivel en la jugada `fullmove` de la partida. */

@@ -139,3 +139,16 @@
   text-transform: uppercase;
   color: var(--squad-accent);
 }
+
+@media (min-width: 960px) and (orientation: landscape) {
+  .squad__body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    align-items: start;
+    padding: var(--sp-3) var(--sp-5) var(--sp-6);
+  }
+  .squad__controls,
+  .squad__hint {
+    grid-column: 1 / -1;
+  }
+}

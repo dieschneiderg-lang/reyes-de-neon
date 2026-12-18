@@ -286,7 +286,7 @@ describe('trofeos contra el bot', () => {
     const store = new ProfileStore({ storage: null });
     store.setLastChoices({ botLevel: 3 });
     expect(store.previewTrophies({ mode: 'bot', opponent: { name: '', trophies: 0 } }).win).toBe(16);
-    expect(store.previewTrophies({ mode: 'bot', botLevel: 9 as BotLevel, opponent: { name: '', trophies: 0 } }).win).toBe(16);
+    expect(store.previewTrophies({ mode: 'bot', botLevel: 11 as BotLevel, opponent: { name: '', trophies: 0 } }).win).toBe(16);
     const rewards = store.applyMatch(matchInput({ mode: 'bot', botLevel: undefined }));
     expect(rewards.trophiesDelta).toBe(16);
     expect(store.get().history[0].botLevel).toBe(3);

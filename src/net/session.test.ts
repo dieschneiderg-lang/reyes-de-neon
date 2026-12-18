@@ -292,6 +292,47 @@ describe('crear y unirse', () => {
     expect(((await caught2) as NetError).code).toBe('version-mismatch');
     expect(guest2.of('error')[0].message).toMatch(/versión/);
   });
+
+  it('ritmo largo: una versión antigua (sin «long» en el hello) recibe version-mismatch; la nueva entra', async () => {
+    const host = make('Ana');
+    const outdated: string[] = [];
+    host.s.events.on('peerOutdated', ({ message }) => outdated.push(message));
+    const code = await (async () => {
+      const p = host.s.createRoom(TIME_CONTROLS.torneo);
+      await advance(50);
+      return p;
+    })();
+    // Versión antigua: no manda `long`.
+    net.tap = (frame) => frame.replace(',"long":true', '');
+    const old = make('Viejo');
+    const caught = old.s.joinRoom(code).catch((e: unknown) => e);
+    await advance(2000);
+    expect(((await caught) as NetError).code).toBe('version-mismatch');
+    expect(host.s.status).toBe('waiting');
+    expect(outdated[0]).toMatch(/actualizar/);
+
+    net.tap = null;
+    const fresh = make('Nueva');
+    const joined = fresh.s.joinRoom(code);
+    await advance(3000);
+    await joined;
+    expect(fresh.starts[0]?.timeControl.id).toBe('torneo');
+  });
+
+  it('relámpago: una versión antigua (sin «long») sigue pudiendo jugar', async () => {
+    const host = make('Ana');
+    const code = await (async () => {
+      const p = host.s.createRoom(TC);
+      await advance(50);
+      return p;
+    })();
+    net.tap = (frame) => frame.replace(',"long":true', '');
+    const old = make('Viejo');
+    const joined = old.s.joinRoom(code);
+    await advance(3000);
+    await joined;
+    expect(old.starts[0]?.timeControl.id).toBe(TC.id);
+  });
 });
 
 describe('partida', () => {

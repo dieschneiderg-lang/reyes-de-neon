@@ -3,7 +3,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import { createAudio } from '../audio';
 import { ProfileStore, type EloView, type Profile, type Settings } from '../meta';
-import { BOARD_THEMES, type BoardTheme } from '../shared/themes';
+import { BOARD_THEMES, CLASSIC_PALETTES, type BoardTheme, type ClassicPalette } from '../shared/themes';
 
 // ── Perfil ────────────────────────────────────────────────────────────────────
 
@@ -28,6 +28,12 @@ export const elo = computed<EloView>(() => {
 export const equippedTheme = computed<BoardTheme>(
   () => BOARD_THEMES[profile.value.equipped.theme] ?? BOARD_THEMES.neon,
 );
+
+/** Estilo del tablero: 'arena' (guerreros) o 'classic' (2D plano, para entrenar). */
+export const boardStyle = computed(() => settings.value.boardStyle);
+
+/** Colores del tablero clásico. */
+export const classicPalette = computed<ClassicPalette>(() => CLASSIC_PALETTES[settings.value.classicPalette] ?? CLASSIC_PALETTES.madera);
 
 const systemReducedMotion = signal(false);
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {

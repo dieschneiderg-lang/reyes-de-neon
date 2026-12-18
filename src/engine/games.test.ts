@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BotLevel } from '../shared/types';
 import { type EndReason, playGame } from './testkit';
 
-const FAST: Record<BotLevel, number> = { 1: 20_000, 2: 60_000, 3: 1500, 4: 1500, 5: 1500 };
+const FAST: Partial<Record<BotLevel, number>> = { 1: 20_000, 2: 60_000, 3: 1500, 4: 1500, 5: 1500 };
 
 describe('robustez: partidas completas motor contra motor', () => {
   it('32 partidas sin jugadas ilegales ni excepciones, todas terminan', () => {

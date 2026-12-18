@@ -18,7 +18,7 @@ export interface PlayOptions {
   black: BotLevel;
   seed: number;
   /** Nodos por jugada, por nivel (determinista: no interviene el reloj). */
-  nodes: Record<BotLevel, number>;
+  nodes: Partial<Record<BotLevel, number>>;
   maxPlies?: number;
   /** Posición inicial distinta de la estándar. */
   startFen?: string;
@@ -50,7 +50,7 @@ export function playGame(o: PlayOptions): GameResult {
     const level = c.turn() === 'w' ? o.white : o.black;
     const r = searchPosition(
       { moves, startFen: o.startFen, level, clockMs: 60_000, incMs: 0 },
-      { maxNodes: o.nodes[level], seed: o.seed * 1009 + moves.length, useBook: o.useBook },
+      { maxNodes: o.nodes[level] ?? 3000, seed: o.seed * 1009 + moves.length, useBook: o.useBook },
     );
     // chess.js lanza si la jugada no es legal.
     c.move({ from: r.uci.slice(0, 2), to: r.uci.slice(2, 4), promotion: r.uci[4] });

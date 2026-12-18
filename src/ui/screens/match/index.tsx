@@ -3,15 +3,16 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createBotEngine } from '../../../engine';
-import { DEFAULT_SETTINGS } from '../../../meta';
+import { BOT_ELO, DEFAULT_SETTINGS } from '../../../meta';
 import { Stage } from '../../../stage';
 import type { EmoteId, PromotionPiece, Square } from '../../../shared/types';
 import { TIME_CONTROLS } from '../../../shared/types';
+import { MoveList } from '../../components';
 import { EmoteIcon } from '../../components/emotes';
 import { GameController } from '../../game/controller';
 import { outcomeFor } from '../../game/format';
-import { resetTo, setBackGuard, type GameSetup } from '../../nav';
-import { audio, equippedTheme, haptic, keepAwake, profile, reducedMotion, settings, store, toast } from '../../services';
+import { go, resetTo, setBackGuard, type GameSetup } from '../../nav';
+import { audio, boardStyle, classicPalette, equippedTheme, haptic, keepAwake, profile, reducedMotion, settings, store, toast } from '../../services';
 import { PlayerBar } from './hud';
 import { DrawOffer, EmotePicker, Intro, MatchMenu, PromotionPicker, Reconnecting } from './overlays';
 import { ResultPanel } from './result';
@@ -23,6 +24,8 @@ let autoLowered = false;
 
 /** Lo que se deja ver el final en la arena antes del panel de resultado. */
 const RESULT_DELAY_MS = 1_200;
+/** En el tablero clásico no hay cinemáticas: el panel llega casi enseguida (se ve la última jugada). */
+const RESULT_DELAY_CLASSIC_MS = 650;
 
 /** Volúmenes previos a silenciar desde el menú (para devolverlos tal cual). */
 const lastVolumes = { sfx: DEFAULT_SETTINGS.sfxVolume, music: DEFAULT_SETTINGS.musicVolume };
@@ -76,6 +79,8 @@ export function MatchScreen(props: { game: GameSetup }) {
         audio,
         quality: s.quality,
         reducedMotion: reducedMotion.value,
+        boardStyle: boardStyle.value,
+        classicPalette: classicPalette.value,
       });
     } catch (err) {
       console.error('[match] no se pudo crear la arena', err);
@@ -127,6 +132,11 @@ export function MatchScreen(props: { game: GameSetup }) {
   useEffect(() => stageRef.current?.setTheme(theme), [theme]);
   useEffect(() => stageRef.current?.setQuality(quality), [quality]);
   useEffect(() => stageRef.current?.setReducedMotion(motion), [motion]);
+  const style = boardStyle.value;
+  const palette = classicPalette.value;
+  useEffect(() => stageRef.current?.setBoardStyle(style), [style]);
+  useEffect(() => stageRef.current?.setClassicPalette(palette), [palette]);
+  const classic = style === 'classic';
 
   // Pantalla encendida, vuelta de segundo plano.
   useEffect(() => {
@@ -175,7 +185,16 @@ export function MatchScreen(props: { game: GameSetup }) {
     // Tras un mate, la arena juega su cinemática (hasta ~2,5 s): el panel espera a que termine.
     // En los demás finales basta con ver la escena breve de celebración o derrota.
     const reason = ctl?.result.value?.reason;
-    const delay = reason === 'checkmate' ? (motion ? 1500 : 2700) : reason === 'stalemate' ? 1700 : RESULT_DELAY_MS;
+    const delay =
+      stageRef.current?.boardStyle === 'classic'
+        ? RESULT_DELAY_CLASSIC_MS
+        : reason === 'checkmate'
+          ? motion
+            ? 1500
+            : 2700
+          : reason === 'stalemate'
+            ? 1700
+            : RESULT_DELAY_MS;
     const t = setTimeout(() => setShowResult(true), delay);
     return () => clearTimeout(t);
   }, [phase, serial]);
@@ -232,7 +251,7 @@ export function MatchScreen(props: { game: GameSetup }) {
   }, [ctl]);
 
   const shell = (children: ComponentChildren) => (
-    <div class="app-shell match" data-testid="match-root" data-phase={phase}>
+    <div class={`app-shell match match--${style}`} data-testid="match-root" data-phase={phase} data-board-style={style}>
       {children}
     </div>
   );
@@ -321,7 +340,7 @@ export function MatchScreen(props: { game: GameSetup }) {
 
   const subtitle =
     props.game.mode === 'bot'
-      ? `Bot nivel ${props.game.level} · ${tc.name} · juegas con ${me === 'w' ? 'blancas' : 'negras'}`
+      ? `${ctl.opponent.value.name} (${BOT_ELO[props.game.level]}) · ${tc.name} · juegas con ${me === 'w' ? 'blancas' : 'negras'}`
       : `${tc.name} · juegas con ${me === 'w' ? 'blancas' : 'negras'}`;
 
   return shell(
@@ -341,11 +360,15 @@ export function MatchScreen(props: { game: GameSetup }) {
 
       <div key="arena" class="match-arena" ref={arenaRef}>
         {promo && promoRect ? (
-          <PromotionPicker rect={promoRect} arenaHeight={arenaH} color={me} theme={theme} onPick={pickPromotion} />
+          <PromotionPicker rect={promoRect} arenaHeight={arenaH} color={me} theme={theme} classic={classic} onPick={pickPromotion} />
         ) : null}
         {drawState === 'received' && phase === 'playing' ? <DrawOffer onAnswer={(a) => ctl.answerDraw(a)} /> : null}
         {net && net.status === 'reconnecting' && phase !== 'over' ? <Reconnecting net={net} /> : null}
       </div>
+
+      {/* Lista de jugadas: panel lateral en escritorio; en móvil, una línea (solo en clásico). Lo decide el CSS. */}
+      <MoveList records={snap.history} variant="panel" class="match-moves" testId="move-list" />
+      {classic ? <MoveList records={snap.history} variant="strip" class="match-moves-strip" testId="move-strip" /> : null}
 
       <PlayerBar
         side="me"
@@ -437,6 +460,16 @@ export function MatchScreen(props: { game: GameSetup }) {
           reducedMotion={motion}
           onRematch={() => ctl.requestRematch()}
           onHome={() => resetTo({ name: 'home' })}
+          onAnalyze={
+            snap.ply > 0
+              ? () => {
+                  // La partida se cierra (online: se sale de la sala) y «atrás» desde el análisis vuelve al inicio.
+                  const game = ctl.reviewData();
+                  resetTo({ name: 'home' });
+                  go({ name: 'review', game });
+                }
+              : undefined
+          }
         />
       ) : null}
     </>,

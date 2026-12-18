@@ -156,7 +156,7 @@ async function solve(page) {
     ok('tras recargar, el rating sigue', r1 === finalRating, `${r1} (esperado ${finalRating})`);
     ok('tras recargar, cuenta 3 ejercicios jugados', /jugados\s*3 \/ 26\.786/.test(total), total.slice(0, 60));
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('reyes-de-neon:practica') || '{}'));
-    ok('progreso guardado con versión', stored.v === 1 && stored.games === 3, JSON.stringify({ v: stored.v, games: stored.games, today: stored.today }));
+    ok('progreso guardado con versión', stored.v >= 1 && stored.games === 3, JSON.stringify({ v: stored.v, games: stored.games, today: stored.today }));
     await page.screenshot({ path: `${OUT}/practice-6-tras-recargar.png` });
   } catch (err) {
     ok('flujo completo', false, err.message);

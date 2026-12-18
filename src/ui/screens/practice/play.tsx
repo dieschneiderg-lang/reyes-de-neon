@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { PUZZLE_THEMES, todayStats, DAILY_GOAL_MS } from '../../../practice';
 import { Stage } from '../../../stage';
 import type { PromotionPiece, Square } from '../../../shared/types';
-import { Button, TopBar } from '../../components';
-import { audio, equippedTheme, haptic, keepAwake, reducedMotion, settings, toast } from '../../services';
+import { BoardStyleToggle, Button, MoveList, TopBar } from '../../components';
+import { audio, boardStyle, classicPalette, equippedTheme, haptic, keepAwake, reducedMotion, settings, toast } from '../../services';
 import { PromotionPicker } from '../match/overlays';
 import { PracticeController, type PracticeResultView } from './controller';
 import { BulbIcon, CheckIcon, ClockIcon, EyeIcon, NextIcon } from './icons';
@@ -60,6 +60,7 @@ function ResultCard(props: { view: PracticeResultView; theme: string | null; onN
       <Button size="big" variant="lime" block testId="practice-next" onClick={props.onNext}>
         Siguiente
         <NextIcon size={26} />
+        <kbd class="kbd-hint" aria-hidden="true">Espacio</kbd>
       </Button>
     </section>
   );
@@ -87,6 +88,8 @@ export function PracticePlayScreen(props: { theme: string | null }) {
         audio,
         quality: s.quality,
         reducedMotion: reducedMotion.value,
+        boardStyle: boardStyle.value,
+        classicPalette: classicPalette.value,
       });
     } catch (err) {
       console.error('[practice] no se pudo crear la arena', err);
@@ -133,6 +136,30 @@ export function PracticePlayScreen(props: { theme: string | null }) {
   useEffect(() => stageRef.current?.setTheme(boardTheme), [boardTheme]);
   useEffect(() => stageRef.current?.setQuality(quality), [quality]);
   useEffect(() => stageRef.current?.setReducedMotion(motion), [motion]);
+  const style = boardStyle.value;
+  const palette = classicPalette.value;
+  useEffect(() => stageRef.current?.setBoardStyle(style), [style]);
+  useEffect(() => stageRef.current?.setClassicPalette(palette), [palette]);
+
+  // Teclado (escritorio): Espacio o Intro = siguiente ejercicio; H = pista.
+  useEffect(() => {
+    if (!ctl) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      // Sobre un botón o un campo, Intro/Espacio ya hacen lo suyo: no lo duplicamos.
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.isContentEditable)) return;
+      if ((e.key === ' ' || e.key === 'Enter') && ctl.result.value) {
+        e.preventDefault();
+        void ctl.next();
+      } else if ((e.key === 'h' || e.key === 'H') && ctl.status.value === 'turn' && ctl.hint.value?.to === undefined) {
+        e.preventDefault();
+        ctl.askHint();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ctl]);
 
   // Tiempo de práctica de hoy (solo con la app delante y si has tocado algo hace poco).
   useEffect(() => {
@@ -198,7 +225,7 @@ export function PracticePlayScreen(props: { theme: string | null }) {
   };
 
   return (
-    <div class="app-shell match practice-play" data-testid="practice-board" data-status={status}>
+    <div class={`app-shell match practice-play practice-play--${style}`} data-testid="practice-board" data-status={status} data-board-style={style}>
       <TopBar
         title={title}
         tone={theme ? 'magenta' : 'cyan'}
@@ -214,10 +241,7 @@ export function PracticePlayScreen(props: { theme: string | null }) {
           <span class="practice-side__dot" aria-hidden="true" />
           {puzzle ? sideText : 'Cargando…'}
         </span>
-        <span class="practice-play__today tabular" title="Tiempo de práctica de hoy">
-          <ClockIcon size={16} />
-          {Math.floor(today.ms / 60000)}/{Math.round(DAILY_GOAL_MS / 60000)} min
-        </span>
+        <BoardStyleToggle style={style} compact />
       </div>
 
       <div key={`shake-${shake}`} class={`practice-play__feedback ${feedback ? `is-${feedback.tone}` : ''} ${shake > 0 && feedback?.tone === 'bad' ? 'is-shake' : ''}`} aria-live="polite" data-testid="practice-feedback">
@@ -240,7 +264,7 @@ export function PracticePlayScreen(props: { theme: string | null }) {
           </>
         ) : null}
         {promo && stage ? (
-          <PromotionPicker rect={stage.squareRect(promo.to)} arenaHeight={arenaH} color={me} theme={boardTheme} onPick={pickPromotion} />
+          <PromotionPicker rect={stage.squareRect(promo.to)} arenaHeight={arenaH} color={me} theme={boardTheme} classic={style === 'classic'} onPick={pickPromotion} />
         ) : null}
         {status === 'error' ? (
           <div class="practice-play__overlay">
@@ -251,6 +275,9 @@ export function PracticePlayScreen(props: { theme: string | null }) {
         ) : null}
       </div>
 
+      <MoveList records={ctl?.moves.value ?? []} variant="panel" class="practice-play__moves" testId="move-list" />
+      {style === 'classic' ? <MoveList records={ctl?.moves.value ?? []} variant="strip" class="practice-play__strip" testId="move-strip" /> : null}
+
       <div class="practice-play__foot">
         {result ? (
           <ResultCard view={result} theme={theme} onNext={() => void ctl?.next()} />
@@ -260,6 +287,10 @@ export function PracticePlayScreen(props: { theme: string | null }) {
             <span>
               Hoy <b>{today.count}</b> {today.count === 1 ? 'ejercicio' : 'ejercicios'}
             </span>
+            <span class="practice-play__today" title="Tiempo de práctica de hoy">
+              <ClockIcon size={14} />
+              <b>{Math.floor(today.ms / 60000)}</b>/{Math.round(DAILY_GOAL_MS / 60000)} min
+            </span>
             <span>
               Esta sesión <b>{ctl?.served.value ?? 0}</b>
             </span>
@@ -268,6 +299,7 @@ export function PracticePlayScreen(props: { theme: string | null }) {
             <Button variant="ghost" block testId="practice-hint" disabled={status !== 'turn' || (ctl?.hint.value?.to !== undefined)} onClick={() => ctl?.askHint()}>
               <BulbIcon size={22} />
               Pista
+              <kbd class="kbd-hint" aria-hidden="true">H</kbd>
             </Button>
             <Button variant="ghost" block testId="practice-solution" disabled={!playing || status === 'reply'} onClick={() => ctl?.showSolution()}>
               <EyeIcon size={22} />

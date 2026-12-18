@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dev · Análisis con Stockfish</title>
+    <style>
+      body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #111; color: #ddd; }
+      button, input { font: inherit; margin: 4px 4px 4px 0; }
+      input { width: 100%; }
+      pre { background: #000; padding: 8px; white-space: pre-wrap; min-height: 6em; }
+    </style>
+  </head>
+  <body>
+    <h1>Análisis con Stockfish (worker propio)</h1>
+    <label>Jugadas UCI <input id="moves" value="e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d1e2 f8c5 e2e3 c5e3" /></label>
+    <button id="game">Analizar partida</button>
+    <button id="cancel">Cancelar</button>
+    <button id="watch">Analizar posición final (3 líneas, 3 s)</button>
+    <pre id="out">listo</pre>
+    <script type="module" src="./analysis/main.ts"></script>
+  </body>
+</html>

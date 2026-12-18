@@ -14,7 +14,7 @@ import type { ClipName } from '../shared/characters';
 import { Emitter } from '../shared/emitter';
 import { SILENT_AUDIO, type AudioPort } from '../shared/sfx';
 import type { TacticEvent } from '../shared/tactics';
-import { BOARD_THEMES, type BoardTheme } from '../shared/themes';
+import { BOARD_THEMES, CLASSIC_PALETTES, DEFAULT_CLASSIC_PALETTE, type BoardTheme, type ClassicPalette } from '../shared/themes';
 import type { Color, MoveRecord, PieceType, Position, Square } from '../shared/types';
 import { BannerOverlay, bannerCenterY } from './banner';
 import { parseFenPlacement } from './board/fen';
@@ -29,6 +29,7 @@ import { FxLayer } from './fx/layer';
 import { InteractionController, type InteractionConfig } from './input/interaction';
 import { installChoreographies } from './choreo';
 import { buildResult, type ResultKind, type ResultOptions } from './choreo/result';
+import { ClassicBoard, type BoardArrow } from './classic/board';
 import { MoveDirector } from './play/director';
 import { defaultFacing, World, type Entity } from './play/world';
 import { resolvePalette } from './rig/palette';
@@ -39,7 +40,7 @@ import { Scheduler, Timeline, type TimelineHandle } from './time/timeline';
 import { BLACK, mix } from './util/color';
 import { clamp, lerp } from './util/math';
 
-export type { InteractionConfig };
+export type { InteractionConfig, BoardArrow };
 
 export interface StageOptions {
   container: HTMLElement;
@@ -48,7 +49,13 @@ export interface StageOptions {
   audio?: AudioPort;
   quality?: 'high' | 'low';
   reducedMotion?: boolean;
+  /** 'arena' (por defecto): escenario con guerreros. 'classic': tablero 2D plano con piezas Staunton. */
+  boardStyle?: BoardStyle;
+  /** Colores del tablero clásico. */
+  classicPalette?: ClassicPalette;
 }
+
+export type BoardStyle = 'arena' | 'classic';
 
 export interface StageEvents {
   moveIntent: { from: Square; to: Square; premove: boolean };
@@ -148,6 +155,10 @@ export class Stage {
   private frozen: { clip: ClipName; t: number } | null = null;
   /** Escena de fin de partida en curso (playResult). */
   private result: TimelineHandle | null = null;
+  /** Tablero clásico activo (estilo 'classic'): mientras exista, la arena duerme y todo se le reenvía. */
+  private classic: ClassicBoard | null = null;
+  private classicPalette: ClassicPalette = CLASSIC_PALETTES[DEFAULT_CLASSIC_PALETTE];
+  private arrows: BoardArrow[] = [];
 
   constructor(opts: StageOptions) {
     // Coreografías de las 50 tácticas (una sola vez por página).
@@ -240,13 +251,85 @@ export class Stage {
     this.ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
     this.ro?.observe(this.container);
     this.resize();
+    if (opts.classicPalette) this.classicPalette = opts.classicPalette;
+    if (opts.boardStyle === 'classic') this.setBoardStyle('classic');
     this.wake();
   }
 
   // ── API pública ───────────────────────────────────────────────────────────
 
+  get boardStyle(): BoardStyle {
+    return this.classic ? 'classic' : 'arena';
+  }
+
+  /**
+   * Cambia el estilo de dibujo en caliente conservando posición, orientación, interacción y
+   * resaltados. En 'classic' no hay coreografías, carteles, partículas, cámara ni cinemáticas: la
+   * misma API sigue funcionando y `tactics` de playMove se ignora (solo cambia lo visual).
+   */
+  setBoardStyle(style: BoardStyle): void {
+    if (this.destroyed || style === this.boardStyle) return;
+    if (style === 'classic') {
+      this.finishResult();
+      this.banner.clear();
+      this.director.finishCurrent();
+      this.cancelUiTweens();
+      if (this.drag) this.input.cancelDrag();
+      this.input.deselect();
+      const position: Position = {};
+      for (const e of this.world.entities) if (e.square && !e.dying) position[e.square] = { color: e.color, type: e.type };
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.canvas.style.display = 'none';
+      const classic = new ClassicBoard(
+        this.container,
+        {
+          select: (sq) => this.events.emit('select', { square: sq }),
+          moveIntent: (from, to, premove) => this.events.emit('moveIntent', { from, to, premove }),
+          premoveCancel: () => this.events.emit('premoveCancel', {}),
+          sfx: (id, intensity) => {
+            try {
+              this.audio.play(id, { intensity: intensity ?? 0.7 });
+            } catch (err) {
+              console.error('[stage] audio.play falló', err);
+            }
+          },
+        },
+        { orientation: this.view.orientation, palette: this.classicPalette, reducedMotion: this.reducedMotion },
+      );
+      classic.setPosition(position);
+      classic.setHighlights({ ...this.highlights });
+      classic.setInteraction(this.input.config);
+      classic.setArrows(this.arrows);
+      this.classic = classic;
+      return;
+    }
+    const classic = this.classic;
+    if (!classic) return;
+    const position = classic.position;
+    const cfg = classic.interaction;
+    classic.destroy();
+    this.classic = null;
+    this.canvas.style.display = 'block';
+    this.world.sync(position);
+    this.input.setConfig(cfg);
+    this.refreshSelectedPose();
+    this.boardDirty = true;
+    this.resize();
+    this.wake();
+  }
+
+  setClassicPalette(p: ClassicPalette): void {
+    this.classicPalette = p;
+    this.classic?.setPalette(p);
+  }
+
   /** Sincronización dura, sin animación. */
   setPosition(position: Position): void {
+    if (this.classic) {
+      this.classic.setPosition(position);
+      return;
+    }
     this.finishResult();
     this.banner.clear();
     this.director.finishCurrent();
@@ -266,6 +349,7 @@ export class Stage {
   setOrientation(color: Color): void {
     if (this.view.orientation === color) return;
     this.view.orientation = color;
+    this.classic?.setOrientation(color);
     this.world.setOrientation(color);
     this.fxLayer.particles.signX = color === 'w' ? 1 : -1;
     this.boardDirty = true;
@@ -286,6 +370,7 @@ export class Stage {
 
   setReducedMotion(on: boolean): void {
     this.reducedMotion = on;
+    this.classic?.setReducedMotion(on);
     this.applyMotion();
   }
 
@@ -295,6 +380,10 @@ export class Stage {
   }
 
   setInteraction(cfg: InteractionConfig): void {
+    if (this.classic) {
+      this.classic.setInteraction(cfg);
+      return;
+    }
     this.input.setConfig(cfg);
     this.refreshSelectedPose();
     this.wake();
@@ -304,11 +393,25 @@ export class Stage {
     if (h.lastMove !== undefined) this.highlights.lastMove = h.lastMove;
     if (h.check !== undefined) this.highlights.check = h.check;
     if (h.premove !== undefined) this.highlights.premove = h.premove;
+    this.classic?.setHighlights({ ...this.highlights });
     this.wake();
   }
 
   /** Quita la selección y devuelve a su casilla cualquier pieza que se hubiera adelantado (p. ej. tras cancelar una coronación). */
+  /**
+   * Flechas de análisis (mejor jugada, etc.). Solo se dibujan en el estilo 'classic'; en la arena se
+   * ignoran (allí no hay análisis). Se recuerdan al cambiar de estilo.
+   */
+  setArrows(arrows: readonly BoardArrow[]): void {
+    this.arrows = [...arrows];
+    this.classic?.setArrows(this.arrows);
+  }
+
   clearSelection(): void {
+    if (this.classic) {
+      this.classic.clearSelection();
+      return;
+    }
     if (this.drag) this.input.cancelDrag();
     this.input.deselect();
     if (!this.director.animating) {
@@ -322,6 +425,7 @@ export class Stage {
    * la anterior salta a su estado final. La promesa se resuelve al terminar o saltarse.
    */
   playMove(record: MoveRecord, tactics?: TacticEvent[], opts?: { instant?: boolean }): Promise<void> {
+    if (this.classic) return this.classic.playMove(record, opts);
     if (this.frozen) this.freezeClip(null);
     this.finishResult();
     this.cancelUiTweens();
@@ -345,6 +449,8 @@ export class Stage {
    * (Tras un jaque mate no hace falta: la coreografía del mate ya lo celebra.)
    */
   playResult(kind: ResultKind, winner?: Color, opts: ResultOptions = {}): void {
+    // En el tablero clásico no hay cinemática de fin de partida.
+    if (this.classic) return;
     if (this.frozen) this.freezeClip(null);
     this.finishResult();
     this.director.finishCurrent();
@@ -373,11 +479,13 @@ export class Stage {
 
   /** Rectángulo de una casilla en px CSS relativos al contenedor (para colocar UI encima). */
   squareRect(sq: Square): { x: number; y: number; width: number; height: number } {
+    if (this.classic) return this.classic.squareRect(sq);
     const r: Rect = this.view.squareRect(sq);
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   }
 
   debugState(): DebugState {
+    if (this.classic) return { pieces: this.classic.debugPieces(), animating: this.classic.animating, fps: 0, frameMs: 0 };
     const pieces: DebugState['pieces'] = [];
     for (const e of this.world.entities) {
       if (e.square) pieces.push({ square: e.square, type: e.type, color: e.color, clip: e.puppet.clipName });
@@ -391,6 +499,7 @@ export class Stage {
    * bucle pasan a ser el de fondo; el resto se reproduce una vez. Útil para celebraciones y pruebas.
    */
   playClip(clip: ClipName, filter: { color?: Color; squares?: Square[] } = {}): void {
+    if (this.classic) return;
     if (this.frozen) this.freezeClip(null);
     for (const e of this.world.entities) {
       if (!e.square || (filter.color && e.color !== filter.color) || (filter.squares && !filter.squares.includes(e.square))) continue;
@@ -448,6 +557,8 @@ export class Stage {
     this.destroyed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
+    this.classic?.destroy();
+    this.classic = null;
     this.finishResult();
     this.director.finishCurrent();
     this.scheduler.cancelAll();
@@ -496,7 +607,7 @@ export class Stage {
   }
 
   private resize(): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.classic) return;
     const rect = this.container.getBoundingClientRect();
     const w = Math.max(1, rect.width);
     const h = Math.max(1, rect.height);
@@ -519,7 +630,7 @@ export class Stage {
   // ── Bucle ─────────────────────────────────────────────────────────────────
 
   private wake(): void {
-    if (this.destroyed || this.raf || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.destroyed || this.classic || this.raf || (typeof document !== 'undefined' && document.hidden)) return;
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -529,7 +640,7 @@ export class Stage {
       this.raf = 0;
       // Al ocultarse, lo que se estuviera animando salta a su final: al volver todo está en su sitio.
       this.director.finishCurrent();
-    } else {
+    } else if (!this.classic) {
       this.lastFrame = 0;
       this.wake();
     }

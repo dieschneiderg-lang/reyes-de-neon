@@ -323,3 +323,14 @@ describe('Elo en el saludo (campos opcionales)', () => {
     });
   });
 });
+
+describe('ritmos largos en el protocolo', () => {
+  it('acepta los ids nuevos y relojes de más de 60 min (60+30 con incrementos)', () => {
+    for (const tc of ['rapida', 'rapida15', 'clasica', 'torneo']) {
+      expect(parseMessage({ t: 'start', g: G, hostColor: 'w', tc, startsInMs: 3000 })).not.toBeNull();
+    }
+    expect(parseMessage({ t: 'start', g: G, hostColor: 'w', tc: 'eterna', startsInMs: 3000 })).toBeNull();
+    const move = parseMessage({ t: 'move', g: G, ply: 1, from: 'e2', to: 'e4', clock: 3_600_000 + 30_000 });
+    expect(move).not.toBeNull();
+  });
+});
