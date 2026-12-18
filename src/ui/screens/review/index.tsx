@@ -17,10 +17,12 @@ import {
 } from '../../../analysis';
 import { Rules } from '../../../core';
 import { Stage, type BoardArrow } from '../../../stage';
-import { opposite, uciToMove, type Color, type MoveInput, type MoveRecord, type Square } from '../../../shared/types';
+import { opposite, uciToMove, type Color, type MoveInput, type MoveRecord, type PromotionPiece, type Square } from '../../../shared/types';
 import { Button, TopBar } from '../../components';
 import type { ReviewSetup } from '../../nav';
-import { audio, classicPalette, haptic, reducedMotion, toast } from '../../services';
+import { audio, classicPalette, equippedTheme, haptic, reducedMotion, toast } from '../../services';
+import { PromotionPicker } from '../match/overlays';
+import { repertoireNoteForGame } from '../training/state';
 import { EvalGraph } from './graph';
 import { evalBarWhite, MOVE_CLASS_SYMBOL, moveLabel, nextMistake, replayGame, retryVerdict, scoreAt, MISTAKE_CLASSES } from './logic';
 import './review.css';
@@ -137,6 +139,8 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
   /** Evaluación en vivo de «Explorar», con el FEN al que corresponde (lo de otra posición se ignora). */
   const [live, setLive] = useState<{ fen: string; lines: PositionLine[]; depth: number; terminal: string | null } | null>(null);
   const [runSerial, setRunSerial] = useState(0);
+  /** Coronación pendiente en «Explorar» o «Reintentar»: falta elegir la pieza. */
+  const [promo, setPromo] = useState<{ from: Square; to: Square; color: Color } | null>(null);
 
   // Referencias vivas para los manejadores del tablero (que se registran una vez).
   const modeRef = useRef(mode);
@@ -306,12 +310,16 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
   }, [mode, exploreSerial]);
 
   // ── Movimientos en el tablero (Reintentar y Explorar) ──
-  function onBoardMove(from: Square, to: Square): void {
+  function onBoardMove(from: Square, to: Square, promotion?: PromotionPiece): void {
     const m = modeRef.current;
     if (m === 'explore') {
       const ex = exploreRef.current;
       if (!ex) return;
-      const promotion = ex.rules.needsPromotion(from, to) ? 'q' : undefined;
+      // Coronar: se pregunta la pieza (no siempre es dama).
+      if (!promotion && ex.rules.needsPromotion(from, to)) {
+        setPromo({ from, to, color: ex.rules.turn() });
+        return;
+      }
       const rec = ex.rules.play({ from, to, promotion });
       if (!rec) return;
       haptic('move');
@@ -324,7 +332,10 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
       const p = pliesRef.current[(rt?.ply ?? 0) - 1];
       if (!rt || rt.phase !== 'turn' || !p) return;
       const r = new Rules(game.fens[rt.ply - 1]);
-      const promotion = r.needsPromotion(from, to) ? 'q' : undefined;
+      if (!promotion && r.needsPromotion(from, to)) {
+        setPromo({ from, to, color: r.turn() });
+        return;
+      }
       const rec = r.play({ from, to, promotion });
       if (!rec) return;
       haptic('move');
@@ -371,6 +382,7 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
     setCursor(next);
   };
   const leaveSide = (): void => {
+    setPromo(null);
     setMode('game');
     setRetry(null);
     setExplore(null);
@@ -479,7 +491,7 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
       move: (uci) => {
         const m = uciToMove(uci);
         if (!m) return false;
-        onBoardMove(m.from, m.to);
+        onBoardMove(m.from, m.to, m.promotion);
         return true;
       },
     };
@@ -499,6 +511,7 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
   const counts = analysis?.counts;
   const names = props.game.names;
   const canSide = status === 'done' && total > 0;
+  const repNote = useMemo(() => repertoireNoteForGame(game.ucis, me, game.startFen), [game, me]);
   const mineSelected = selected !== null && selected.color === me && MISTAKE_CLASSES.has(selected.classification);
 
   return (
@@ -536,7 +549,23 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
               data-testid="review-board"
               onPointerDown={onPointerDown}
               onPointerUp={onPointerUp}
-            />
+            >
+              {promo && stageRef.current ? (
+                <PromotionPicker
+                  rect={stageRef.current.squareRect(promo.to)}
+                  arenaHeight={boardRef.current?.clientHeight ?? 400}
+                  color={promo.color}
+                  theme={equippedTheme.value}
+                  classic
+                  onPick={(p) => {
+                    const pending = promo;
+                    setPromo(null);
+                    if (p && pending) onBoardMove(pending.from, pending.to, p);
+                    else stageRef.current?.clearSelection();
+                  }}
+                />
+              ) : null}
+            </div>
           </div>
           <div class="review-nav" role="group" aria-label="Moverse por la partida">
             <button type="button" class="review-nav__btn" data-testid="review-first" aria-label="Primera jugada" onClick={() => goTo(0)} disabled={cursor === 0 && mode === 'game'}>
@@ -604,6 +633,12 @@ export function ReviewScreen(props: { game: ReviewSetup }) {
               </div>
             ))}
           </div>
+
+          {repNote ? (
+            <p class="review-repertoire" data-testid="review-repertoire">
+              <b>Apertura:</b> {repNote}
+            </p>
+          ) : null}
 
           {mode === 'explore' && explore ? (
             <div class="review-move panel" data-testid="review-explore-panel">

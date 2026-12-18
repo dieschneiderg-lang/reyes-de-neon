@@ -19,7 +19,7 @@
  *   // (d) Tras una partida real
  *   rep.checkGame('w', game.history.map((m) => m.uci));      // { status, followedPlies, deviation }
  */
-export { OpeningBook, createOpeningFetchLoader, loadOpeningBook, parseOpeningData } from './book';
+export { OpeningBook, createOpeningFetchLoader, loadOpeningBook, normalizeSearch, parseOpeningData } from './book';
 export type { ExploreResult, OpeningContinuation, OpeningDataLoader, OpeningLineData, OpeningName } from './book';
 export { LineDrill } from './drill';
 export type { DrillAttempt, DrillOptions, DrillPhase } from './drill';

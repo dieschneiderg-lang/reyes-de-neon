@@ -139,21 +139,28 @@ export class OpeningBook {
     return { opening, inBook: true, continuations };
   }
 
-  /** Busca líneas cuyo nombre o ECO contenga el texto (para elegir líneas del catálogo). */
+  /**
+   * Busca líneas cuyo nombre o ECO contenga todas las palabras del texto (para elegir líneas del catálogo).
+   * Sin distinguir mayúsculas, tildes ni guiones: «caro kann», «Caro-Kann» y «CARO KANN» dan lo mismo.
+   * Primero las líneas cuyo nombre principal contiene lo buscado y, a igualdad, las más cortas.
+   */
   search(text: string, limit = 50): (OpeningLineData & { index: number })[] {
-    const q = text
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    if (!q) return [];
-    const out: (OpeningLineData & { index: number })[] = [];
-    for (let i = 0; i < this.lines.length && out.length < limit; i++) {
+    const words = normalizeSearch(text).split(' ').filter(Boolean);
+    if (words.length === 0) return [];
+    const q = words.join(' ');
+    const hits: { i: number; rank: number }[] = [];
+    for (let i = 0; i < this.lines.length; i++) {
       const l = this.lines[i];
-      const hay = `${l.eco} ${l.name}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      if (hay.includes(q)) out.push({ ...l, index: i });
+      const name = normalizeSearch(l.name);
+      const hay = `${l.eco.toLowerCase()} ${name}`;
+      if (!words.every((w) => hay.includes(w))) continue;
+      // 0: lo buscado está en el nombre principal (antes de «:»); 1: en la variante; 2: palabras sueltas.
+      const main = normalizeSearch(l.name.split(':')[0]);
+      const rank = main.includes(q) ? 0 : name.includes(q) ? 1 : 2;
+      hits.push({ i, rank });
     }
-    return out;
+    hits.sort((a, b) => a.rank - b.rank || this.lines[a.i].moves.length - this.lines[b.i].moves.length || a.i - b.i);
+    return hits.slice(0, limit).map(({ i }) => ({ ...this.lines[i], index: i }));
   }
 
   /** Línea con nombre más cercana por debajo de un nodo (la de menos jugadas). */
@@ -170,6 +177,16 @@ export class OpeningBook {
     this.nearestCache.set(n, found);
     return found;
   }
+}
+
+/** Texto para buscar: minúsculas, sin tildes y con cualquier signo convertido en espacio. */
+export function normalizeSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 export type OpeningDataLoader = () => Promise<unknown>;

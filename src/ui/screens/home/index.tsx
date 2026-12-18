@@ -22,6 +22,7 @@ import {
 } from './icons';
 import { Portrait, type PortraitRef } from './portrait';
 import { TargetIcon } from '../practice/icons';
+import { TrainIcon } from './icons';
 import { practice } from '../practice/state';
 import './home.css';
 
@@ -321,13 +322,19 @@ export function HomeScreen() {
               Contra el bot
             </Button>
           </div>
-          <Button variant="gold" block testId="home-practice" class="home-practice" onClick={() => go({ name: 'practice' })}>
-            <TargetIcon size={24} />
-            Práctica
-            <span class="home-practice__rating tabular" aria-label="Tu rating de práctica">
-              {practice.value.rating}
-            </span>
-          </Button>
+          <div class="home-play__row">
+            <Button variant="gold" block testId="home-practice" class="home-practice" onClick={() => go({ name: 'practice' })}>
+              <TargetIcon size={24} />
+              Práctica
+              <span class="home-practice__rating tabular" aria-label="Tu rating de práctica">
+                {practice.value.rating}
+              </span>
+            </Button>
+            <Button variant="lime" block testId="home-training" class="home-training" onClick={() => go({ name: 'training' })}>
+              <TrainIcon size={24} />
+              Entrenar
+            </Button>
+          </div>
           <InstallStrip />
         </section>
       </div>

@@ -43,7 +43,13 @@ export type Route =
    * Práctica de ejercicios. Sin `play`: la pantalla principal (rating, temas…). Con `play`: un ejercicio
    * tras otro; `theme` null = al azar (como Lichess), o el id de tema de Lichess elegido.
    */
-  | { name: 'practice'; play?: { theme: string | null } }
+  | { name: 'practice'; play?: { theme: string | null; reviews?: boolean } }
+  /** Centro de entrenamiento: ejercicios, finales, aperturas y tu última partida. */
+  | { name: 'training' }
+  /** Finales teóricos. Sin `id`: la lista. `review`: se sirve como repaso de la cola (cuenta para el SRS). */
+  | { name: 'endgames'; id?: string; review?: boolean }
+  /** Entrenador de aperturas: pestañas Entrenar, Mi repertorio y Explorador. */
+  | { name: 'openings'; tab?: 'train' | 'rep' | 'explore' }
   /** Análisis de una partida con Stockfish (tablero clásico siempre). */
   | { name: 'review'; game: ReviewSetup };
 

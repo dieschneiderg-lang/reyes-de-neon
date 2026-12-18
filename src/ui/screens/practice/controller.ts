@@ -3,7 +3,9 @@
 import { signal } from '@preact/signals';
 import {
   PuzzleSession,
+  ReviewMixer,
   targetRating,
+  type PracticeMode,
   type PlayedMove,
   type Puzzle,
   type PuzzleBank,
@@ -36,6 +38,8 @@ export type Feedback = { text: string; tone: 'info' | 'good' | 'bad' } | null;
 
 export interface PracticeResultView {
   outcome: SessionOutcome;
+  /** Se sirvió como repaso (de la cola): no puntúa. Solo se enseña tras resolverlo. */
+  review: boolean;
   /** Resultado de puntuar (null si el veredicto no se llegó a registrar, no debería pasar). */
   record: RecordResult | null;
   puzzle: Puzzle;
@@ -57,6 +61,8 @@ export interface PracticeControllerOptions {
   bank: PuzzleBank;
   store: PracticeStore;
   theme: PuzzleThemeId | null;
+  /** 'mixed': al azar con 1 repaso de cada 4; 'reviews': solo repasos vencidos; 'new': por tema. */
+  mode: PracticeMode;
   reducedMotion: () => boolean;
 }
 
@@ -74,6 +80,8 @@ export class PracticeController {
   readonly served = signal(0);
   /** Se repiten ejercicios porque ya no quedan nuevos (del tema). */
   readonly repeating = signal(false);
+  /** El ejercicio en curso es un repaso (no se enseña hasta resolverlo, para no dar pistas). */
+  readonly isReview = signal(false);
   readonly events = new Emitter<PracticeControllerEvents>();
 
   private readonly opts: PracticeControllerOptions;
@@ -84,9 +92,11 @@ export class PracticeController {
   private readonly recent: number[] = [];
   private destroyed = false;
   private readonly off: Array<() => void>;
+  private readonly mixer: ReviewMixer;
 
   constructor(opts: PracticeControllerOptions) {
     this.opts = opts;
+    this.mixer = new ReviewMixer(opts.mode);
     this.off = [opts.stage.events.on('moveIntent', ({ from, to }) => this.onIntent(from, to))];
   }
 
@@ -115,14 +125,27 @@ export class PracticeController {
     const { store, bank, stage } = this.opts;
     stage.setInteraction(NO_INTERACTION);
     const target = targetRating(store.get().rating, store.get().difficulty);
-    let picked;
+    let picked: { puzzle: Puzzle; repeat: boolean; review: boolean } | null = null;
     try {
-      picked = await bank.pick({
-        target,
-        theme: this.opts.theme,
-        isPlayed: (gi) => store.isPlayed(gi),
-        exclude: new Set(this.recent),
-      });
+      // Repasos: el mezclador decide si toca uno (y nunca el que acabas de ver).
+      for (let guard = 0; guard < 20 && !picked; guard++) {
+        const src = this.mixer.next(store.nextDueReview(new Set(this.recent.slice(-1))));
+        if (src.kind === 'done') break;
+        if (src.kind === 'new') {
+          const p = await bank.pick({
+            target,
+            theme: this.opts.theme,
+            isPlayed: (gi) => store.isPlayed(gi),
+            exclude: new Set(this.recent),
+          });
+          picked = p ? { ...p, review: false } : null;
+          break;
+        }
+        const puzzle = await bank.byGlobalIndex(src.gi);
+        if (puzzle) picked = { puzzle, repeat: false, review: true };
+        // Ya no existe en la base (datos nuevos): fuera de la cola.
+        else store.dropReview(src.gi);
+      }
     } catch (err) {
       if (token !== this.token) return;
       console.error('[practice] no se pudieron cargar los ejercicios', err);
@@ -135,12 +158,15 @@ export class PracticeController {
       return;
     }
     const puzzle = picked.puzzle;
+    const review = picked.review;
     this.repeating.value = picked.repeat;
+    this.isReview.value = review;
     let session: PuzzleSession;
     try {
-      session = new PuzzleSession(puzzle, { onVerdict: (win) => this.onVerdict(puzzle, win) });
+      session = new PuzzleSession(puzzle, { onVerdict: (win) => this.onVerdict(puzzle, win, review) });
     } catch (err) {
       console.error('[practice] ejercicio no válido', puzzle.id, err);
+      if (review) this.opts.store.dropReview(puzzle.gi);
       this.recent.push(puzzle.gi);
       void this.next();
       return;
@@ -233,6 +259,9 @@ export class PracticeController {
       step: s?.step ?? 0,
       mistakes: s?.mistakes ?? 0,
       rating: this.opts.store.get().rating,
+      review: this.isReview.value,
+      mode: this.opts.mode,
+      dueReviews: this.opts.store.dueReviewCount(),
       result: this.result.value ? { outcome: this.result.value.outcome, record: this.result.value.record } : null,
     };
   }
@@ -352,8 +381,8 @@ export class PracticeController {
     return null;
   }
 
-  private onVerdict(puzzle: Puzzle, win: boolean): void {
-    this.record = this.opts.store.record({ gi: puzzle.gi, puzzleRating: puzzle.rating, themes: puzzle.themes, win });
+  private onVerdict(puzzle: Puzzle, win: boolean, review: boolean): void {
+    this.record = this.opts.store.record({ gi: puzzle.gi, puzzleRating: puzzle.rating, themes: puzzle.themes, win, review });
   }
 
   private finish(s: PuzzleSession): void {
@@ -368,7 +397,7 @@ export class PracticeController {
         : outcome === 'solved'
           ? { text: 'Resuelto (con ayuda o fallos)', tone: 'info' }
           : { text: 'Esta era la solución', tone: 'bad' };
-    this.result.value = { outcome, record: this.record, puzzle: s.puzzle };
+    this.result.value = { outcome, review: this.isReview.value, record: this.record, puzzle: s.puzzle };
     this.opts.audio.play(outcome === 'clean' ? 'trophy-gain' : outcome === 'solved' ? 'ui-confirm' : 'trophy-loss', { delayMs: 350 });
     this.events.emit('done', { outcome });
   }

@@ -1,7 +1,7 @@
 // Pantalla de partida: barras de jugador, la arena en el centro, acciones abajo y las capas encima
 // (intro, coronación, menú, emotes, reconexión, resultado). La lógica vive en GameController.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createBotEngine } from '../../../engine';
 import { BOT_ELO, DEFAULT_SETTINGS } from '../../../meta';
 import { Stage } from '../../../stage';
@@ -16,6 +16,7 @@ import { audio, boardStyle, classicPalette, equippedTheme, haptic, keepAwake, pr
 import { PlayerBar } from './hud';
 import { DrawOffer, EmotePicker, Intro, MatchMenu, PromotionPicker, Reconnecting } from './overlays';
 import { ResultPanel } from './result';
+import { repertoireNoteForGame } from '../training/state';
 import './match.css';
 
 /** Tiempo de dibujo por fotograma (ms, mediana) a partir del cual el teléfono se considera lento. */
@@ -273,6 +274,12 @@ export function MatchScreen(props: { game: GameSetup }) {
   const opp = me === 'w' ? 'b' : 'w';
   const net = ctl.mode === 'online' ? ctl.net.value : null;
   const result = ctl.result.value;
+  // Al terminar: hasta dónde seguiste tu repertorio de aperturas (si tienes uno para tu color).
+  const repNote = useMemo(() => {
+    if (!result) return null;
+    const g = ctl.reviewData();
+    return repertoireNoteForGame(g.moves, g.myColor, g.startFen);
+  }, [result]);
   const promo = ctl.promotion.value;
   const drawState = ctl.drawState.value;
   const prof = profile.value;
@@ -458,6 +465,7 @@ export function MatchScreen(props: { game: GameSetup }) {
           bot={ctl.mode === 'bot'}
           rematch={ctl.rematch.value}
           reducedMotion={motion}
+          repertoireNote={repNote}
           onRematch={() => ctl.requestRematch()}
           onHome={() => resetTo({ name: 'home' })}
           onAnalyze={

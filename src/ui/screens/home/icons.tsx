@@ -179,3 +179,13 @@ export function CrownMark(props: { size?: number }) {
     </svg>
   );
 }
+
+/** Entrenar: pesa de gimnasio. */
+export function TrainIcon(props: { size?: number }) {
+  return (
+    <Icon size={props.size}>
+      <path d="M3 10v4M6 7v10M18 7v10M21 10v4" />
+      <path d="M6 12h12" />
+    </Icon>
+  );
+}

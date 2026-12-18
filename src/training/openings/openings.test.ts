@@ -74,8 +74,14 @@ describe('base de aperturas', () => {
   });
 
   it('busca por nombre sin acentos y rechaza datos rotos', () => {
-    expect(book.search('caro kann').length).toBe(0);
-    expect(book.search('caro-kann').length).toBeGreaterThan(5);
+    const a = book.search('caro kann');
+    expect(a.length).toBeGreaterThan(5);
+    expect(book.search('Caro-Kann').map((l) => l.index)).toEqual(a.map((l) => l.index));
+    expect(book.search('CARO  KANN').map((l) => l.index)).toEqual(a.map((l) => l.index));
+    // La más corta (la defensa a secas) sale primero.
+    expect(a[0].name).toBe('Defensa Caro-Kann');
+    expect(book.search('siciliana alapin').every((l) => /Siciliana/.test(l.name) && /Alapin/.test(l.name))).toBe(true);
+    expect(book.search('  ').length).toBe(0);
     expect(book.search('nimzoindia').length).toBeGreaterThan(5);
     expect(() => parseOpeningData({ v: 9 })).toThrow();
     expect(parseOpeningData({ v: 1, names: ['x'], lines: [['Z99', 0, 'e2e4', 'e'], ['A00', 0, 'e2e4', 'e'], ['A00', 5, 'e2e4', 'e']] })).toHaveLength(1);

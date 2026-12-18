@@ -75,6 +75,8 @@ export function ResultPanel(props: {
   onHome: () => void;
   /** Abre el análisis con Stockfish (sin él, no sale el botón: p. ej. partida sin jugadas). */
   onAnalyze?: () => void;
+  /** Hasta dónde seguiste tu repertorio de aperturas (null si no tienes repertorio para tu color). */
+  repertoireNote?: string | null;
 }) {
   const r = props.rewards;
   const before = r?.trophiesBefore ?? 0;
@@ -100,6 +102,12 @@ export function ResultPanel(props: {
           <p class="match-result__reason" data-testid="result-reason">
             {reasonText(props.result.reason, props.outcome)}
           </p>
+
+          {props.repertoireNote ? (
+            <p class="match-result__repertoire" data-testid="result-repertoire">
+              <b>Apertura:</b> {props.repertoireNote}
+            </p>
+          ) : null}
 
           {r ? (
             <section class="match-result__trophies" aria-label="Trofeos">

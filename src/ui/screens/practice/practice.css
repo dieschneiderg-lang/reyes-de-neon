@@ -552,6 +552,21 @@
   border-color: var(--magenta);
   color: var(--magenta);
 }
+.practice-result__review {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.practice-result__review-chip {
+  height: 22px;
+  font-size: var(--fs-xs);
+  border-color: rgba(var(--violet-rgb), 0.7);
+  color: var(--violet);
+}
 .practice-result .btn--big {
   min-height: 60px;
 }
@@ -682,4 +697,52 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
+}
+
+/* ── Tarjeta de repasos ───────────────────────────────────────────────────── */
+.practice-reviews {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'num text'
+    'btn btn';
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  flex: 0 0 auto;
+}
+.practice-reviews.is-due {
+  border-color: rgba(var(--violet-rgb), 0.7);
+  box-shadow: 0 0 16px rgba(var(--violet-rgb), 0.18);
+}
+.practice-reviews__num {
+  grid-area: num;
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  color: var(--text-mute);
+  min-width: 1.4em;
+  text-align: center;
+}
+.practice-reviews.is-due .practice-reviews__num {
+  color: var(--violet);
+  text-shadow: var(--glow-violet);
+}
+.practice-reviews__text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.practice-reviews__title {
+  font-weight: 800;
+  font-size: var(--fs-md);
+}
+.practice-reviews__sub {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.practice-reviews .btn {
+  grid-area: btn;
 }

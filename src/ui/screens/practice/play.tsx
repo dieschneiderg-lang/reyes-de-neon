@@ -1,11 +1,12 @@
 // Un ejercicio tras otro en la misma arena que la partida: tablero vivo, coreografías de táctica,
 // pista, solución y resultado con la variación de rating.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { PUZZLE_THEMES, todayStats, DAILY_GOAL_MS } from '../../../practice';
+import { PUZZLE_THEMES, SRS_INTERVALS, todayStats, DAILY_GOAL_MS } from '../../../practice';
 import { Stage } from '../../../stage';
 import type { PromotionPiece, Square } from '../../../shared/types';
 import { BoardStyleToggle, Button, MoveList, TopBar } from '../../components';
 import { audio, boardStyle, classicPalette, equippedTheme, haptic, keepAwake, reducedMotion, settings, toast } from '../../services';
+import { back } from '../../nav';
 import { PromotionPicker } from '../match/overlays';
 import { PracticeController, type PracticeResultView } from './controller';
 import { BulbIcon, CheckIcon, ClockIcon, EyeIcon, NextIcon } from './icons';
@@ -32,10 +33,30 @@ interface PracticeHook {
   legal(): string[];
 }
 
+/** Qué pasa con el ejercicio en tus repasos (o null si nada que contar). */
+function reviewNote(view: PracticeResultView): string | null {
+  const ch = view.record?.srs;
+  if (!ch) return null;
+  switch (ch.kind) {
+    case 'added':
+    case 'reset':
+      return 'Volverá mañana a tus repasos.';
+    case 'promoted': {
+      const days = SRS_INTERVALS[ch.box] ?? 1;
+      return `Bien recordado: vuelve dentro de ${days} días.`;
+    }
+    case 'graduated':
+      return '¡Aprendido! Sale de tus repasos.';
+    default:
+      return null;
+  }
+}
+
 function ResultCard(props: { view: PracticeResultView; theme: string | null; onNext: () => void }) {
   const { view } = props;
   const rec = view.record;
   const delta = rec && rec.rated ? rec.delta : null;
+  const note = reviewNote(view);
   const title = view.outcome === 'clean' ? '¡Resuelto!' : view.outcome === 'solved' ? 'Resuelto' : 'Fallado';
   const tone = view.outcome === 'clean' ? 'good' : view.outcome === 'solved' ? 'mid' : 'bad';
   return (
@@ -49,6 +70,19 @@ function ResultCard(props: { view: PracticeResultView; theme: string | null; onN
           {delta === null ? 'Sin puntuar' : `${delta >= 0 ? '+' : '−'}${Math.abs(delta)}`}
         </span>
       </div>
+      {view.review || note ? (
+        <p class="practice-result__review" data-testid="practice-review-note">
+          {view.review ? (
+            <span class="chip practice-result__review-chip" data-testid="practice-review-chip">
+              Repaso
+            </span>
+          ) : null}
+          <span>
+            {view.review ? 'Repaso: no cambia tu rating. ' : ''}
+            {note ?? ''}
+          </span>
+        </p>
+      ) : null}
       <div class="practice-result__meta">
         <span class="chip tabular">Ejercicio {view.puzzle.rating}</span>
         {view.puzzle.themes.map((t) => (
@@ -66,8 +100,9 @@ function ResultCard(props: { view: PracticeResultView; theme: string | null; onN
   );
 }
 
-export function PracticePlayScreen(props: { theme: string | null }) {
+export function PracticePlayScreen(props: { theme: string | null; reviews?: boolean }) {
   const theme = asTheme(props.theme);
+  const mode = props.reviews ? 'reviews' : theme ? 'new' : 'mixed';
   const arenaRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const [ctl, setCtl] = useState<PracticeController | null>(null);
@@ -102,7 +137,8 @@ export function PracticePlayScreen(props: { theme: string | null }) {
       audio,
       bank,
       store: practiceStore,
-      theme,
+      theme: mode === 'reviews' ? null : theme,
+      mode,
       reducedMotion: () => reducedMotion.peek(),
     });
     const offs = [
@@ -215,7 +251,7 @@ export function PracticePlayScreen(props: { theme: string | null }) {
     return <span key={kind} class={`practice-hint practice-hint--${kind}`} style={{ left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` }} aria-hidden="true" />;
   };
 
-  const title = theme ? PUZZLE_THEMES[theme].name : 'Al azar';
+  const title = mode === 'reviews' ? 'Solo repasos' : theme ? PUZZLE_THEMES[theme].name : 'Al azar';
   const sideText = me === 'w' ? 'Juegan blancas' : 'Juegan negras';
   const playing = status === 'turn' || status === 'reply' || status === 'opening';
 
@@ -265,6 +301,13 @@ export function PracticePlayScreen(props: { theme: string | null }) {
         ) : null}
         {promo && stage ? (
           <PromotionPicker rect={stage.squareRect(promo.to)} arenaHeight={arenaH} color={me} theme={boardTheme} classic={style === 'classic'} onPick={pickPromotion} />
+        ) : null}
+        {status === 'empty' && mode === 'reviews' ? (
+          <div class="practice-play__overlay">
+            <Button variant="lime" testId="practice-reviews-done" onClick={() => back()}>
+              Volver
+            </Button>
+          </div>
         ) : null}
         {status === 'error' ? (
           <div class="practice-play__overlay">

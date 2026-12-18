@@ -62,6 +62,29 @@ function ThemeRow(props: { info: PuzzleThemeInfo; count: number | null; accuracy
   );
 }
 
+/** Repasos de hoy: ejercicios fallados que vuelven a los 1, 3, 7, 16 y 35 días. */
+function ReviewsCard(props: { due: number; queued: number }) {
+  const { due, queued } = props;
+  const sub =
+    due > 0
+      ? 'Ejercicios que fallaste: vuelven hasta que los clavas. No cambian tu rating.'
+      : queued > 0
+        ? `Nada pendiente hoy. ${queued} en la cola para los próximos días.`
+        : 'Cuando falles un ejercicio, volverá aquí al día siguiente para que lo afiances.';
+  return (
+    <section class={`practice-reviews panel${due > 0 ? ' is-due' : ''}`} data-testid="practice-reviews" data-due={due}>
+      <span class="practice-reviews__num display tabular">{due}</span>
+      <span class="practice-reviews__text">
+        <span class="practice-reviews__title">{due === 1 ? 'Repaso para hoy' : 'Repasos para hoy'}</span>
+        <span class="practice-reviews__sub">{sub}</span>
+      </span>
+      <Button variant="violet" block testId="practice-reviews-start" disabled={due === 0} onClick={() => go({ name: 'practice', play: { theme: null, reviews: true } })}>
+        Solo repasos
+      </Button>
+    </section>
+  );
+}
+
 export function PracticeScreen() {
   useEffect(() => {
     audio.setMood('menu');
@@ -166,6 +189,8 @@ export function PracticeScreen() {
             <small>Cualquier táctica, sin pistas de cuál</small>
           </span>
         </Button>
+
+        <ReviewsCard due={practiceStore.dueReviewCount()} queued={s.review.length} />
 
         {indexError.value ? (
           <p class="practice__error">

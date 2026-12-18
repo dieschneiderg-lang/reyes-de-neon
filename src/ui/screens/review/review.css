@@ -220,6 +220,19 @@
   transform-origin: 0 50%;
   transition: transform var(--t-fast) linear;
 }
+.review-repertoire {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.review-repertoire b {
+  color: var(--cyan);
+}
 .review-empty {
   margin: 0;
   color: var(--text-dim);
@@ -447,36 +460,57 @@
   vertical-align: 2px;
 }
 
-/* ── Escritorio: tablero grande a la izquierda, análisis a la derecha ───── */
+/* ── Escritorio: tablero grande a la izquierda (todo el alto), análisis a la derecha ───── */
+/* La barra superior, los nombres y la navegación pasan a la columna derecha: el tablero se queda con
+   todo el alto de la ventana (≈ 868 px en una de 900), como en la partida. */
 @media (min-width: 960px) and (orientation: landscape) {
   .app-shell.review {
     --review-side: 400px;
-    --review-board: min(calc(100dvh - 190px), calc(100vw - var(--review-side) - 120px));
+    --review-board: min(calc(100dvh - 2 * var(--sp-4)), calc(100vw - var(--review-side) - 22px - 3 * var(--sp-5)));
     max-width: none;
-  }
-  .review__layout {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: calc(var(--review-board) + 22px) var(--review-side);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'board top'
+      'board players'
+      'board nav'
+      'board side';
     justify-content: center;
-    align-items: flex-start;
-    gap: var(--sp-5);
-    overflow: hidden;
-    padding: 0 var(--sp-4) var(--sp-4);
+    align-content: center;
+    column-gap: var(--sp-5);
+    row-gap: var(--sp-2);
+    padding: var(--sp-4);
   }
+  .review > .topbar {
+    grid-area: top;
+    padding: 0;
+  }
+  .review__layout,
   .review__board-col {
-    width: calc(var(--review-board) + 22px);
-    flex: 0 0 auto;
+    display: contents;
+  }
+  .review__players {
+    grid-area: players;
   }
   .review__board-row {
+    grid-area: board;
     grid-template-columns: 16px var(--review-board);
+    height: var(--review-board);
   }
   .review__board {
     width: var(--review-board);
     height: var(--review-board);
   }
+  .review-nav {
+    grid-area: nav;
+  }
+  .review-nav__btn {
+    min-height: 44px;
+  }
   .review__side {
-    width: var(--review-side);
-    flex: 0 0 auto;
-    max-height: calc(100dvh - 90px);
+    grid-area: side;
+    min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
   }

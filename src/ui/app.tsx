@@ -14,6 +14,7 @@ import { ProfileScreen } from './screens/profile';
 import { ReviewScreen } from './screens/review';
 import { SettingsScreen } from './screens/settings';
 import { SquadScreen } from './screens/squad';
+import { EndgameScreen, EndgamesListScreen, OpeningsScreen, TrainingScreen } from './screens/training';
 import { installAudioHooks, profile, reducedMotion } from './services';
 
 /** Código de sala que venía en el enlace con el que se abrió la app (se consume una vez). */
@@ -48,7 +49,13 @@ function Screen(props: { r: Route; serial: number }) {
     case 'settings':
       return <SettingsScreen />;
     case 'practice':
-      return r.play ? <PracticePlayScreen key={props.serial} theme={r.play.theme} /> : <PracticeScreen />;
+      return r.play ? <PracticePlayScreen key={props.serial} theme={r.play.theme} reviews={r.play.reviews} /> : <PracticeScreen />;
+    case 'training':
+      return <TrainingScreen />;
+    case 'endgames':
+      return r.id ? <EndgameScreen key={props.serial} id={r.id} review={r.review === true} /> : <EndgamesListScreen />;
+    case 'openings':
+      return <OpeningsScreen key={props.serial} tab={r.tab ?? 'train'} />;
     case 'review':
       return <ReviewScreen key={props.serial} game={r.game} />;
   }
